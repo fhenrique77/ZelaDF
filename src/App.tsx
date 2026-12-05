@@ -766,7 +766,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRefresh}
-                  disabled={refreshing || querying}
+                  disabled={refreshing}
                   className="mt-1 font-mono text-[10px] uppercase underline underline-offset-2 disabled:opacity-50"
                 >
                   tentar novamente
@@ -799,7 +799,10 @@ export default function App() {
             </button>
             <button
               onClick={handleRefresh}
-              disabled={refreshing || querying}
+              // Atualizar manualmente fica sempre disponível (só não durante
+              // outra atualização): a consulta recarrega o feed público e
+              // consultas concorrentes são descartadas pelo requestId.
+              disabled={refreshing}
               className="grid h-10 w-10 place-items-center border border-line bg-paper shadow-md transition-colors hover:bg-concrete disabled:opacity-50"
               title="Atualizar avisos"
             >
