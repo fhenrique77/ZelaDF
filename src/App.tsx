@@ -653,10 +653,7 @@ export default function App() {
             onContentChanged={() => setReloadRevision((value) => value + 1)}
           />
           {user ? (
-            <UserBadge
-              name={userName}
-              onOpenProfile={() => setShowProfile(true)}
-            />
+            <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
           ) : (
             <button
               onClick={() => setShowAuth(true)}
@@ -1063,10 +1060,7 @@ export default function App() {
 
       {/* Toast notification */}
       {toast && (
-        <div
-          role="status"
-          className="animate-drop fixed left-1/2 top-20 z-[900] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 border border-line bg-paper px-4 py-3 text-center text-sm text-ink shadow-lg safe-area-top lg:top-4"
-        >
+        <div role="status" className="animate-drop fixed left-1/2 top-20 z-[900] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 border border-line bg-paper px-4 py-3 text-center text-sm text-ink shadow-lg safe-area-top lg:top-4">
           <p>{toast}</p>
           <button
             onClick={() => setToast(null)}
