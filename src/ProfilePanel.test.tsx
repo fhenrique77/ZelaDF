@@ -8,9 +8,16 @@ const mocks = vi.hoisted(() => ({
   user: { id: "account-a" } as { id: string } | null,
   fetch: vi.fn(),
   request: vi.fn(),
+  clearBlocks: vi.fn(),
 }))
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({ user: mocks.user, loading: false }),
+}))
+vi.mock("./lib/communitySafety", () => ({
+  blockReportAuthor: vi.fn(),
+  clearCommunityBlocks: mocks.clearBlocks,
+  flagReport: vi.fn(),
+  FLAG_REASONS: { spam: "Spam" },
 }))
 vi.mock("./lib/accountDeletion", () => ({
   fetchAccountDeletionRequest: mocks.fetch,
@@ -54,6 +61,7 @@ let root: Root
 const callbacks = {
   onShowMyReports: vi.fn(),
   onSelectReport: vi.fn(),
+  onBlocksChanged: vi.fn(),
   onUpdateDisplayName: vi.fn(),
   onSignOut: vi.fn(),
   onClose: vi.fn(),
@@ -62,6 +70,7 @@ const callbacks = {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   mocks.fetch.mockResolvedValue(null)
+  mocks.clearBlocks.mockResolvedValue(undefined)
   callbacks.onUpdateDisplayName.mockResolvedValue({ error: null })
   container = document.createElement("div")
   document.body.append(container)
@@ -89,6 +98,7 @@ async function renderPanel(
         reports={reports}
         onShowMyReports={callbacks.onShowMyReports}
         onSelectReport={callbacks.onSelectReport}
+        onBlocksChanged={callbacks.onBlocksChanged}
         onUpdateDisplayName={callbacks.onUpdateDisplayName}
         onSignOut={callbacks.onSignOut}
         onClose={callbacks.onClose}
@@ -272,5 +282,27 @@ describe("ProfilePanel", () => {
 
     await act(async () => button("Buraco na pista").click())
     expect(callbacks.onSelectReport).toHaveBeenCalledWith("mine-1")
+  })
+
+  it("mostra a gestão de bloqueios no perfil", async () => {
+    await renderPanel(panelUser())
+
+    expect(container.textContent).toContain("Autores bloqueados")
+    expect(button("Desbloquear autores")).toBeTruthy()
+  })
+
+  it("desbloquear autores chama onChanged", async () => {
+    await renderPanel(panelUser())
+
+    const confirm = container.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    )
+    if (!confirm) throw new Error("Confirmação de desbloqueio não encontrada")
+    await act(async () => confirm.click())
+    await act(async () => button("Desbloquear autores").click())
+
+    expect(mocks.clearBlocks).toHaveBeenCalledOnce()
+    expect(callbacks.onBlocksChanged).toHaveBeenCalledOnce()
+    expect(container.textContent).toContain("Os autores foram desbloqueados.")
   })
 })

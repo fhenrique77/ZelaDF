@@ -958,6 +958,7 @@ export default function App() {
             setShowProfile(false)
             selectReport(id)
           }}
+          onBlocksChanged={() => setReloadRevision((v) => v + 1)}
           onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
             void signOut()

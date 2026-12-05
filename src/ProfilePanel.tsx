@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { User } from "@supabase/supabase-js"
+import { CommunityBlocks } from "./CommunitySafety"
 import { STATUS_LABEL, type Report } from "./data"
 import { accountTypeLabel } from "./lib/privacy"
 
@@ -15,6 +16,7 @@ export function ProfilePanel({
   reports,
   onShowMyReports,
   onSelectReport,
+  onBlocksChanged,
   onUpdateDisplayName,
   onSignOut,
   onClose,
@@ -25,6 +27,7 @@ export function ProfilePanel({
   reports: Report[]
   onShowMyReports: () => void
   onSelectReport: (id: string) => void
+  onBlocksChanged: () => void
   onUpdateDisplayName: (
     name: string | null,
   ) => Promise<{ error: string | null }>
@@ -64,7 +67,7 @@ export function ProfilePanel({
       <div
         role="dialog"
         aria-label="Perfil e meus avisos"
-        className="animate-drop w-full max-w-sm border border-line bg-paper shadow-2xl"
+        className="animate-drop max-h-[90dvh] w-full max-w-sm overflow-y-auto border border-line bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
@@ -187,6 +190,8 @@ export function ProfilePanel({
               </p>
             )}
           </div>
+
+          <CommunityBlocks onChanged={onBlocksChanged} />
 
           <button
             type="button"
