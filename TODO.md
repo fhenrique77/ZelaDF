@@ -1,8 +1,12 @@
 # ZelaDF — Próximas tarefas
 
-Revisão documental: 2026-10-19. Os detalhes antigos abaixo são históricos; as últimas evidências de estado remoto estão em STATUS.md.
+Revisão documental: 2026-12-05. Os detalhes antigos abaixo são históricos. As últimas verificações estão em [STATUS.md](STATUS.md).
 
-- [ ] **Integrar o AUD-02 à main após autorização.** A correção, os nove testes e a documentação estão em dois commits locais na branch `fhenrique77/aud02-green-integration`. Ver [STATUS.md](STATUS.md).
+- [x] Integrar o AUD-02 à main pelo PR #13.
+- [x] Integrar os PRs #18 a #23 e publicar a web na Vercel.
+- [x] Retirar do feed de produção os dados de teste confirmados da issue #15.
+- [x] Concluir a auditoria mobile da issue #17 em navegador e APK instalado no emulador. Manter push desativado.
+- [ ] Obter o nome oficial do controlador, canal operacional, bases legais e prazos aprovados para publicar a política definitiva e fechar a issue #16.
 
 - [ ] **Foco do diálogo de exclusão após mudança de identidade.** Em tarefa separada do AUD-02, criar cobertura Chromium desktop e mobile para devolver o foco ao botão **Conta** após login no diálogo ou troca de conta com o diálogo aberto. O comportamento é preexistente nas duas plataformas. Preservar o fechamento com foco em sessões sem troca de identidade. Ver [BUGS.md](BUGS.md#foco-do-diálogo-de-exclusão).
 
