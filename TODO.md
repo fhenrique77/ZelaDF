@@ -6,7 +6,8 @@ Revisão documental: 2026-12-05. Os detalhes antigos abaixo são históricos. As
 - [x] Integrar os PRs #18 a #23 e publicar a web na Vercel.
 - [x] Retirar do feed de produção os dados de teste confirmados da issue #15.
 - [x] Concluir a auditoria mobile da issue #17 em navegador e APK instalado no emulador. Manter push desativado.
-- [ ] Obter o nome oficial do controlador, canal operacional, bases legais e prazos aprovados para publicar a política definitiva e fechar a issue #16.
+- [x] Verificar o cabeçalho e o formulário a 360, 390 e 1293 px e encerrar a issue #26.
+- [ ] Obter controlador, bases legais, prazos e canal operacional para fechar a issue #16, que inclui as pendências das issues #24 e #25. Publicar o canal nas páginas de privacidade e exclusão e testar o atendimento para quem perdeu o acesso à conta.
 
 - [ ] **Foco do diálogo de exclusão após mudança de identidade.** Em tarefa separada do AUD-02, criar cobertura Chromium desktop e mobile para devolver o foco ao botão **Conta** após login no diálogo ou troca de conta com o diálogo aberto. O comportamento é preexistente nas duas plataformas. Preservar o fechamento com foco em sessões sem troca de identidade. Ver [BUGS.md](BUGS.md#foco-do-diálogo-de-exclusão).
 

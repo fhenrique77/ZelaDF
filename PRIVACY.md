@@ -24,7 +24,7 @@ Região de produção/staging: São Paulo; a consulta de backups não listou res
 
 - A identidade pública permitida é somente `Cidadão`.
 - Nome, e-mail, telefone e metadados do provedor de login não pertencem ao conteúdo público do aviso.
-- O nome opcional no cadastro por celular é armazenado nos metadados da conta no Supabase Auth e usado no perfil privado.
+- O nome opcional é armazenado nos metadados da conta no Supabase Auth e usado no perfil privado. A revisão da interface na `main` permite editar ou remover o nome informado pelo perfil.
 - `author_id` e `user_id` são identificadores internos para autoria e autorização. Não devem aparecer na interface nem em consultas públicas gerais.
 - Localização exata, endereço, texto e foto do aviso são públicos. A interface deve informar isso antes da publicação.
 - GPS, geocodificação e push devem ser opcionais e iniciados por uma ação do usuário.

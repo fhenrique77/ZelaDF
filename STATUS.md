@@ -2,6 +2,8 @@
 
 Revisão documental e operacional: 2026-12-05. Pendências do backend de produção em [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md).
 
+**Revisão da segunda rodada de 05/12.** Os PRs #27 a #30 entraram na `main` com melhorias no estado vazio, na escolha do tipo de problema, no login por celular e no perfil. A auditoria da #26 verificou a produção sem sessão e o fluxo autenticado com conta sintética em build local a 360, 390 e 1293 px. O deployment de produção registrado abaixo segue como referência da versão publicada.
+
 **Implantação de 05/12.** Os PRs #18 a #23 foram integrados. A web está em produção na Vercel no deployment `dpl_Gt9YjDt7h3yARcJydipTxthrqFbR`, fonte `a332d5c`, com rollback para `dpl_8qvmyLBenFmier1hKtbvGGmaB8RW`. O commit posterior no PR #23 altera apenas o teste E2E, que é excluído do pacote da Vercel. Home, mapa, leitura pública, login e política passaram no Chromium desktop e mobile. O push segue desativado no cliente e na função, que respondeu HTTP 503. Typechecks, Vitest, build web, CI de aplicação e banco, build do APK e testes JVM passaram. No Playwright local, o caso mobile de perda de rede expirou na execução integral e passou isoladamente.
 
 **Auditoria mobile (#17).** Chromium com viewport mobile e APK de debug instalado no emulador Pixel 7 passaram nos fluxos de mapa, lista, login por e-mail, perfil, filtro Meus avisos e publicação em staging. O PR #23 corrigiu a truncagem do código de oito dígitos gerado pelo Supabase. O ensaio usou código gerado administrativamente e verificou a autenticação no servidor sem disparar envio de e-mail. A limpeza confirmou zero avisos ou contas sintéticas restantes. O push permanece desativado nos builds verificados.
