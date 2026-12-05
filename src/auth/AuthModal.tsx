@@ -40,6 +40,14 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   }, [googleOAuthError])
 
   useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !loading) onClose()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [loading, onClose])
+
+  useEffect(() => {
     if (user) onClose()
   }, [user, onClose])
 
@@ -143,13 +151,16 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
         className="animate-drop w-full max-w-sm border border-line bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <div>
-            <h2 className="font-display text-lg font-bold">Entrar no ZelaDF</h2>
+            <h2 id="auth-modal-title" className="font-display text-lg font-bold">Entrar no ZelaDF</h2>
             <p className="font-mono text-[10px] uppercase tracking-wider text-ash">
               Identifique-se para contribuir
             </p>
@@ -376,7 +387,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
             </>
           )}
 
-          <p className="border-t border-line pt-3 text-center text-[11px] leading-relaxed text-ash">
+          <p className="border-t border-line pt-3 text-center text-xs leading-relaxed text-ink/80">
             Seus dados de conta são usados para autenticação e não são exibidos
             como autoria pública. Consulte a{" "}
             <a

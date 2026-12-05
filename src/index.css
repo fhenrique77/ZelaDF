@@ -71,6 +71,12 @@ body {
   color: #fff;
 }
 
+/* Visible keyboard focus everywhere, including modal buttons. */
+:focus-visible {
+  outline: 2px solid var(--color-cerrado);
+  outline-offset: 2px;
+}
+
 /* Scrollbars hidden until scrolling */
 .scroll-thin {
   scrollbar-width: thin;
