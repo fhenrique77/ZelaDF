@@ -596,7 +596,7 @@ export default function App() {
   return (
     <div className="grid h-full grid-rows-[auto_1fr] bg-concrete text-ink safe-area-top">
       {/* Top bar */}
-      <header className="z-[600] flex items-center justify-between gap-3 border-b border-line bg-paper px-4 py-2.5 safe-sides sm:px-5 sm:py-3">
+      <header className="z-[600] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-paper px-4 py-2.5 safe-sides sm:px-5 sm:py-3">
         <div className="flex items-center gap-2.5">
           <div className="grid h-9 w-9 place-items-center bg-cerrado text-paper max-[359px]:hidden">
             <span className="font-display text-lg font-extrabold leading-none">
@@ -981,7 +981,10 @@ function UserBadge({ name }: { name: string }) {
         {initial}
       </div>
       <div className="hidden leading-none sm:block">
-        <p className="max-w-24 truncate text-xs font-semibold text-ink">
+        <p
+          title={name}
+          className="max-w-40 truncate text-xs font-semibold text-ink"
+        >
           {name}
         </p>
         <button

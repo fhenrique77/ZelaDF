@@ -251,7 +251,7 @@ describe("account deletion mounted through the real App", () => {
 
     await renderApp()
 
-    await click("Conta")
+    await click("Solicitar exclusão da conta")
 
     expect(container.textContent).toContain(receiptA.id)
 
@@ -275,7 +275,7 @@ describe("account deletion mounted through the real App", () => {
 
     await renderApp()
 
-    await click("Conta")
+    await click("Solicitar exclusão da conta")
 
     expect(container.textContent).toContain(receiptA.id)
 

@@ -59,9 +59,10 @@ export function AccountDeletionEntry({
         onClick={() => setOpen(true)}
         aria-label="Solicitar exclusão da conta"
         title="Solicitar exclusão da conta"
-        className="min-h-8 px-1 text-xs text-ash underline underline-offset-2 hover:text-cerrado"
+        className="min-h-8 px-1 text-xs whitespace-nowrap text-ash underline underline-offset-2 hover:text-cerrado"
       >
-        Conta
+        <span className="hidden xl:inline">Solicitar exclusão da conta</span>
+        <span className="xl:hidden">Excluir conta</span>
       </button>
       {open && (
         <AccountDeletionDialog
