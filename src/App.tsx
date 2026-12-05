@@ -194,7 +194,12 @@ export default function App() {
   // Consulta somente o viewport e os filtros atuais. Respostas antigas são ignoradas.
   const loadData = useCallback(async () => {
     // A consulta seguinte usa o viewport atual depois que os votos terminarem.
-    if (!queryBounds || voteRequestsRef.current.size > 0) return
+    // Nenhuma consulta foi iniciada aqui: não deixe um "consultando" de
+    // uma consulta substituída travar os botões de atualizar/tentar de novo.
+    if (!queryBounds || voteRequestsRef.current.size > 0) {
+      setQuerying(false)
+      return
+    }
 
     const requestId = ++loadRequestRef.current
     if (!hasLoadedRef.current) setLoading(true)
