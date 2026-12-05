@@ -1,16 +1,33 @@
 // @vitest-environment jsdom
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest"
 import { NewReportForm } from "./NewReportForm"
+import { reverseGeocode } from "./lib/geocoding"
 
 vi.mock("./lib/geocoding", () => ({ reverseGeocode: vi.fn() }))
 
+const mockReverseGeocode = vi.mocked(reverseGeocode)
+
 let root: Root
 let container: HTMLDivElement
+let onCancel: Mock<() => void>
+let onSubmit: Mock<(data: unknown) => Promise<void>>
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  mockReverseGeocode.mockReset()
+  mockReverseGeocode.mockResolvedValue({ ra: "", address: "" })
+  onCancel = vi.fn()
+  onSubmit = vi.fn()
   vi.stubGlobal(
     "URL",
     class extends URL {
@@ -25,8 +42,8 @@ beforeEach(async () => {
     root.render(
       <NewReportForm
         coords={{ lat: -15.8, lng: -47.9 }}
-        onCancel={vi.fn()}
-        onSubmit={vi.fn()}
+        onCancel={onCancel}
+        onSubmit={onSubmit}
       />,
     ),
   )
@@ -95,4 +112,131 @@ describe("photo selection", () => {
       expect(container.textContent).toContain("JPEG")
     },
   )
+})
+
+function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  )!.set!
+  setter.call(input, value)
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+}
+
+function inputByPlaceholder(placeholder: string) {
+  return container.querySelector<HTMLInputElement>(
+    `input[placeholder="${placeholder}"]`,
+  )!
+}
+
+function buttonByText(text: string) {
+  return [...container.querySelectorAll("button")].find(
+    (button) => button.textContent?.trim() === text,
+  )!
+}
+
+async function fillTitleRaAndAddress(
+  title: string,
+  ra: string,
+  address: string,
+) {
+  await act(async () =>
+    setInputValue(
+      inputByPlaceholder("Ex.: Buraco fundo na faixa da direita"),
+      title,
+    ),
+  )
+  await act(async () => setInputValue(inputByPlaceholder("Asa Sul"), ra))
+  await act(async () => setInputValue(inputByPlaceholder("SQS 510"), address))
+}
+
+async function acceptConsent() {
+  const consent = container.querySelector<HTMLInputElement>(
+    'input[type="checkbox"]',
+  )!
+  await act(async () => consent.click())
+}
+
+describe("publish button and address suggestion", () => {
+  it("preserves manual edits made while the suggestion is pending", async () => {
+    let resolveSuggestion!: (result: { ra: string; address: string }) => void
+    mockReverseGeocode.mockReturnValueOnce(
+      new Promise((resolve) => { resolveSuggestion = resolve }),
+    )
+    const addressInput = inputByPlaceholder("SQS 510")
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => setInputValue(addressInput, "SQS 509"))
+    await act(async () => resolveSuggestion({ ra: "Asa Sul", address: "SHIGS 713" }))
+    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 509")
+    expect(inputByPlaceholder("Asa Sul").value).toBe("")
+  })
+
+  it("shows which fields are still missing under the publish button", async () => {
+    expect(buttonByText("Publicar aviso").disabled).toBe(false)
+    expect(container.textContent).toContain("Falta:")
+    expect(container.textContent).toContain("título")
+    expect(container.textContent).toContain("região administrativa")
+    expect(container.textContent).toContain("endereço")
+    expect(container.textContent).toContain("aceite das regras")
+    await act(async () =>
+      setInputValue(
+        inputByPlaceholder("Ex.: Buraco fundo na faixa da direita"),
+        "Buraco fundo na faixa",
+      ),
+    )
+    expect(container.textContent).toContain("Falta:")
+    expect(container.textContent).not.toContain("título")
+    expect(container.textContent).toContain("endereço")
+  })
+
+  it("shows the validation error when submitting with a too-short title", async () => {
+    await fillTitleRaAndAddress("Abc", "Asa Sul", "SQS 510")
+    await acceptConsent()
+    await act(async () => buttonByText("Publicar aviso").click())
+    expect(container.textContent).toContain(
+      "O título deve ter pelo menos 5 caracteres.",
+    )
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("asks before overwriting a typed address with a different suggestion", async () => {
+    mockReverseGeocode.mockResolvedValue({
+      ra: "Asa Sul",
+      address: "SHIGS 713",
+    })
+    await fillTitleRaAndAddress("Buraco fundo", "Asa Sul", "SQS 510")
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => {})
+    expect(container.textContent).toContain("Endereço atual: SQS 510")
+    expect(container.textContent).toContain("Sugerido: SHIGS 713")
+    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 510")
+    await act(async () => buttonByText("Usar sugestão").click())
+    expect(inputByPlaceholder("SQS 510").value).toBe("SHIGS 713")
+    expect(container.textContent).not.toContain("Sugestão diferente")
+  })
+
+  it("applies the suggestion directly when the fields are empty", async () => {
+    mockReverseGeocode.mockResolvedValue({
+      ra: "Asa Sul",
+      address: "SHIGS 713",
+    })
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => {})
+    expect(inputByPlaceholder("Asa Sul").value).toBe("Asa Sul")
+    expect(inputByPlaceholder("SQS 510").value).toBe("SHIGS 713")
+    expect(container.textContent).not.toContain("Sugestão diferente")
+  })
+
+  it("keeps the typed address when the suggestion is declined", async () => {
+    mockReverseGeocode.mockResolvedValue({
+      ra: "Asa Sul",
+      address: "SHIGS 713",
+    })
+    await fillTitleRaAndAddress("Buraco fundo", "Asa Sul", "SQS 510")
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => {})
+    await act(async () => buttonByText("Manter o meu").click())
+    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 510")
+    expect(container.textContent).not.toContain("Sugestão diferente")
+  })
 })

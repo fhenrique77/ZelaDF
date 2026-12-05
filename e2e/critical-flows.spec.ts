@@ -148,12 +148,13 @@ test("falha de leitura mostra erro e permite recuperação sem dados de demonstr
 }) => {
   backend.failRead = true
   await backend.open(page)
-  await expect(page.getByRole("alert")).toContainText(
+  const loadAlert = page.getByRole("alert")
+  await expect(loadAlert).toContainText(
     "Não foi possível carregar os avisos",
   )
   await expect(page.getByText(/Modo demonstração/)).toHaveCount(0)
   backend.failRead = false
-  await page
+  await loadAlert
     .getByRole("button", { name: "tentar novamente", exact: true })
     .click()
   await expect(page.getByRole("alert")).toBeHidden()
@@ -219,9 +220,10 @@ test("criação valida consentimento e foto, envia apenas campos públicos", asy
     .fill("Novo aviso sintético")
   await form.getByPlaceholder("Asa Sul", { exact: true }).fill("Asa Sul")
   await form.getByPlaceholder("SQS 510").fill("Endereço de teste")
-  await expect(
-    form.getByRole("button", { name: "Publicar aviso" }),
-  ).toBeDisabled()
+  await expect(form.getByRole("status")).toContainText("aceite das regras")
+  await form.getByRole("button", { name: "Publicar aviso" }).click()
+  await expect(form.getByRole("alert")).toContainText("aceita as Regras")
+  expect(backend.count("/rest/v1/reports", "POST")).toBe(0)
   const fileInput = form.locator("input[type=file]:not([capture])")
   await fileInput.setInputFiles({
     name: "invalid.svg",

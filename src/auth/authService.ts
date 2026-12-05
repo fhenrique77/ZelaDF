@@ -1,9 +1,45 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { logger } from "../lib/observability"
 import { otpRetrySeconds, startOtpCooldown } from "./otpCooldown"
 
 type AuthGateway = Pick<SupabaseClient["auth"], "signInWithOAuth" | "signInWithOtp" | "verifyOtp" | "signUp" | "signInWithPassword" | "signOut">
 
 export type AuthOperationResult = { error: string | null }
+
+/**
+ * Traduz mensagens de erro do Supabase para português, com uma próxima ação.
+ * Mensagens desconhecidas caem no texto genérico; o detalhe técnico fica só
+ * no log (o sanitizador do logger descarta a mensagem original, que pode
+ * conter dados da conta, como o e-mail) e nunca chega à interface.
+ */
+export function translateAuthError(message: string | null): string | null {
+  if (!message) return null
+  const lower = message.toLowerCase()
+  if (lower.includes("email address") && lower.includes("is invalid")) {
+    return "Digite um e-mail válido para receber o código."
+  }
+  if (lower.includes("user already registered")) {
+    return "Já existe uma conta com esse número. Use “Já tem conta? Entrar”."
+  }
+  if (lower.includes("invalid login credentials")) {
+    return "Número ou senha incorretos. Verifique os dados ou crie uma conta."
+  }
+  if (lower.includes("token has expired or is invalid")) {
+    return "Código inválido ou expirado. Confira o código ou solicite outro."
+  }
+  if (
+    lower.includes("failed to fetch") ||
+    lower.includes("network error") ||
+    lower.includes("network request failed")
+  ) {
+    return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
+  }
+  if (lower.includes("rate limit") || lower.includes("too many requests")) {
+    return "Muitas tentativas. Aguarde um pouco e tente novamente."
+  }
+  logger.warn("auth error sem tradução", { error: new Error(message) })
+  return "Não foi possível concluir. Tente novamente."
+}
 
 const notConfigured = (): AuthOperationResult => ({
   error: "Supabase não configurado",
@@ -18,7 +54,7 @@ export function createAuthService(auth: AuthGateway | null) {
         provider: "google",
         options: { redirectTo },
       })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async startNativeGoogleOAuth(redirectTo: string): Promise<{
@@ -32,7 +68,7 @@ export function createAuthService(auth: AuthGateway | null) {
         options: { redirectTo, skipBrowserRedirect: true },
       })
       return {
-        error: error?.message ?? null,
+        error: translateAuthError(error?.message ?? null),
         url: data.url,
         flowId: data.flowId ?? null,
       }
@@ -49,7 +85,7 @@ export function createAuthService(auth: AuthGateway | null) {
       try {
         const { error } = await auth.signInWithOtp({ email })
         if (!error || error.status === 429) startOtpCooldown()
-        return { error: error?.message ?? null }
+        return { error: translateAuthError(error?.message ?? null) }
       } catch {
         return {
           error:
@@ -66,7 +102,7 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.verifyOtp({ email, token, type: "email" })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signUpWithPhone(
@@ -84,7 +120,7 @@ export function createAuthService(auth: AuthGateway | null) {
           ? { phone, password, options: { data: { full_name: fullName } } }
           : { phone, password },
       )
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signInWithPhone(
@@ -93,13 +129,13 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signInWithPassword({ phone, password })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signOut(): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signOut()
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
   }
 }

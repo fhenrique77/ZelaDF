@@ -598,7 +598,7 @@ export default function App() {
   return (
     <div className="grid h-full grid-rows-[auto_1fr] bg-concrete text-ink safe-area-top">
       {/* Top bar */}
-      <header className="z-[600] flex items-center justify-between gap-3 border-b border-line bg-paper px-4 py-2.5 safe-sides sm:px-5 sm:py-3">
+      <header className="z-[600] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-paper px-4 py-2.5 safe-sides sm:px-5 sm:py-3">
         <div className="flex items-center gap-2.5">
           <div className="grid h-9 w-9 place-items-center bg-cerrado text-paper max-[359px]:hidden">
             <span className="font-display text-lg font-extrabold leading-none">
@@ -675,6 +675,7 @@ export default function App() {
             activeCats={activeCats}
             statusFilter={statusFilter}
             truncated={truncated}
+            loadError={loadError}
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
@@ -682,6 +683,8 @@ export default function App() {
             onToggleMyReports={
               user ? () => setShowMyReports((current) => !current) : undefined
             }
+            onRetry={handleRefresh}
+            onNewReport={startAdding}
           />
         </aside>
 
@@ -911,6 +914,7 @@ export default function App() {
               activeCats={activeCats}
               statusFilter={statusFilter}
               truncated={truncated}
+              loadError={loadError}
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}
@@ -918,6 +922,8 @@ export default function App() {
               onToggleMyReports={
                 user ? () => setShowMyReports((current) => !current) : undefined
               }
+              onRetry={handleRefresh}
+              onNewReport={startAdding}
             />
           </div>
         </div>
@@ -943,7 +949,6 @@ export default function App() {
         <ProfilePanel
           user={user}
           displayName={userName}
-          myReportsCount={reports.filter((report) => report.isOwner).length}
           showMyReports={showMyReports}
           onShowMyReports={() => {
             setShowMyReports(true)
@@ -1022,7 +1027,10 @@ function UserBadge({
         <div className="grid h-8 w-8 place-items-center bg-cerrado font-display text-sm font-bold text-paper">
           {initial}
         </div>
-        <span className="hidden max-w-24 truncate text-xs font-semibold text-ink sm:block">
+        <span
+          title={name}
+          className="hidden max-w-40 truncate text-xs font-semibold text-ink sm:block"
+        >
           {name}
         </span>
       </button>

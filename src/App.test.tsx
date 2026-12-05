@@ -280,7 +280,7 @@ describe("perfil e meus avisos", () => {
     )
 
     expect(profilePanel().textContent).toContain("Conta de teste")
-    expect(profilePanel().textContent).toContain("Meus avisos (2)")
+    expect(profilePanel().textContent).toContain("Meus avisos")
     expect(
       profilePanel().querySelector(
         'button[aria-label="Solicitar exclusão da conta"]',

@@ -12,7 +12,6 @@ import { accountTypeLabel } from "./lib/privacy"
 export function ProfilePanel({
   user,
   displayName,
-  myReportsCount,
   showMyReports,
   onShowMyReports,
   onSignOut,
@@ -21,7 +20,6 @@ export function ProfilePanel({
 }: {
   user: User
   displayName: string
-  myReportsCount: number
   showMyReports: boolean
   onShowMyReports: () => void
   onSignOut: () => void
@@ -85,7 +83,7 @@ export function ProfilePanel({
                   : "border-line text-ink hover:border-cerrado hover:text-cerrado"
               }`}
             >
-              👤 Meus avisos ({myReportsCount})
+              👤 Meus avisos
             </button>
             <p className="mt-1.5 text-xs leading-relaxed text-ash">
               Mostra somente os seus avisos nesta área do mapa.

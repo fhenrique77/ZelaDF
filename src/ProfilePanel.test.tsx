@@ -54,7 +54,6 @@ afterEach(async () => {
 
 async function renderPanel(
   user: User,
-  myReportsCount = 2,
   showMyReports = false,
 ) {
   await act(async () =>
@@ -62,7 +61,6 @@ async function renderPanel(
       <ProfilePanel
         user={user}
         displayName="Maria da Silva"
-        myReportsCount={myReportsCount}
         showMyReports={showMyReports}
         onShowMyReports={callbacks.onShowMyReports}
         onSignOut={callbacks.onSignOut}
@@ -89,12 +87,12 @@ function labelledButton(label: string): HTMLButtonElement {
 }
 
 describe("ProfilePanel", () => {
-  it("mostra o rótulo privado, o tipo da conta, a contagem e as ações", async () => {
+  it("mostra o rótulo privado, o tipo da conta e as ações", async () => {
     await renderPanel(panelUser())
 
     expect(container.textContent).toContain("Maria da Silva")
     expect(container.textContent).toContain("Conta por celular")
-    expect(container.textContent).toContain("Meus avisos (2)")
+    expect(button("Meus avisos")).toBeTruthy()
     expect(
       container.querySelector(
         'button[aria-label="Solicitar exclusão da conta"]',
@@ -132,7 +130,7 @@ describe("ProfilePanel", () => {
   })
 
   it("reflete o filtro ativo no botão Meus avisos", async () => {
-    await renderPanel(panelUser(), 2, true)
+    await renderPanel(panelUser(), true)
 
     expect(button("Meus avisos").getAttribute("aria-pressed")).toBe("true")
   })
