@@ -2,6 +2,7 @@ import type { User } from "@supabase/supabase-js"
 import { describe, expect, it } from "vitest"
 import {
   accountDisplayName,
+  accountTypeLabel,
   PRIVACY_POLICY_URL,
   PUBLIC_AUTHOR_NAME,
 } from "./privacy"
@@ -34,5 +35,37 @@ describe("privacy contracts", () => {
     expect(accountDisplayName(user({ email: "maria@example.com" }))).toBe(
       "maria",
     )
+  })
+
+  it("identifies the account type without exposing phone or email", () => {
+    expect(
+      accountTypeLabel(
+        user({
+          app_metadata: { provider: "google" },
+          email: "maria@example.com",
+        }),
+      ),
+    ).toBe("Conta Google")
+    expect(
+      accountTypeLabel(
+        user({
+          app_metadata: { provider: "phone" },
+          phone: "+5561999999999",
+        }),
+      ),
+    ).toBe("Conta por celular")
+    expect(
+      accountTypeLabel(
+        user({
+          app_metadata: { provider: "email" },
+          email: "maria@example.com",
+        }),
+      ),
+    ).toBe("Conta por e-mail")
+    expect(accountTypeLabel(user({ phone: "+5561999999999" }))).toBe(
+      "Conta por celular",
+    )
+    expect(accountTypeLabel(user({}))).toBeNull()
+    expect(accountTypeLabel(null)).toBeNull()
   })
 })

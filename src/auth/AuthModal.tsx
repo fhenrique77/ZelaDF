@@ -46,6 +46,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   // Phone state
   const [phone, setPhone] = useState("")
   const [password, setPassword] = useState("")
+  const [name, setName] = useState("")
   const [phoneMode, setPhoneMode] = useState<PhoneMode>("login")
 
   const clearError = () => setError(null)
@@ -113,7 +114,11 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
     try {
       const { error: err } =
         phoneMode === "signup"
-          ? await signUpWithPhone(formatted, password)
+          ? await signUpWithPhone(
+              formatted,
+              password,
+              name.trim() ? name.trim() : undefined,
+            )
           : await signInWithPhone(formatted, password)
 
       if (err) setError(err)
@@ -333,6 +338,25 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   className={inputCls}
                 />
               </label>
+              {phoneMode === "signup" && (
+                <label className="block">
+                  <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
+                    Nome (opcional)
+                  </span>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Seu nome"
+                    autoComplete="name"
+                    className={inputCls}
+                  />
+                  <span className="mt-1 block text-[11px] leading-relaxed text-ash">
+                    Aparece só para você no cabeçalho. Seus avisos continuam
+                    assinados como “Cidadão”.
+                  </span>
+                </label>
+              )}
               <label className="block">
                 <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
                   Senha{phoneMode === "signup" ? " (mínimo 6 caracteres)" : ""}

@@ -33,6 +33,7 @@ import {
 } from "./lib/reportService"
 import { useAuth, displayName } from "./auth/AuthProvider"
 import { AuthModal } from "./auth/AuthModal"
+import { ProfilePanel } from "./ProfilePanel"
 import { AccountDeletionEntry } from "./AccountDeletion"
 import { getCurrentPosition, type LatLng } from "./lib/gps"
 import { PRIVACY_POLICY_URL } from "./lib/privacy"
@@ -129,7 +130,7 @@ function MapViewportObserver({
 }
 
 export default function App() {
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, signOut } = useAuth()
 
   const [reports, setReports] = useState<Report[]>([])
   const [queryBounds, setQueryBounds] = useState<ReportBounds | null>(null)
@@ -146,6 +147,7 @@ export default function App() {
   const [votingReportIds, setVotingReportIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [showAuth, setShowAuth] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
   const [showMyReports, setShowMyReports] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [querying, setQuerying] = useState(false)
@@ -643,7 +645,7 @@ export default function App() {
             onContentChanged={() => setReloadRevision((value) => value + 1)}
           />
           {user ? (
-            <UserBadge name={userName} />
+            <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
           ) : (
             <button
               onClick={() => setShowAuth(true)}
@@ -677,6 +679,10 @@ export default function App() {
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
+            showMyReports={showMyReports}
+            onToggleMyReports={
+              user ? () => setShowMyReports((current) => !current) : undefined
+            }
             onRetry={handleRefresh}
             onNewReport={startAdding}
           />
@@ -912,6 +918,10 @@ export default function App() {
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}
+              showMyReports={showMyReports}
+              onToggleMyReports={
+                user ? () => setShowMyReports((current) => !current) : undefined
+              }
               onRetry={handleRefresh}
               onNewReport={startAdding}
             />
@@ -933,6 +943,25 @@ export default function App() {
 
       {/* Auth modal */}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+
+      {/* Profile panel */}
+      {showProfile && user && (
+        <ProfilePanel
+          user={user}
+          displayName={userName}
+          showMyReports={showMyReports}
+          onShowMyReports={() => {
+            setShowMyReports(true)
+            setShowProfile(false)
+          }}
+          onSignOut={() => {
+            void signOut()
+            setShowProfile(false)
+          }}
+          onClose={() => setShowProfile(false)}
+          onContentChanged={() => setReloadRevision((value) => value + 1)}
+        />
+      )}
 
       {/* Toast notification */}
       {toast && (
@@ -977,32 +1006,37 @@ function Stat({
   )
 }
 
-function UserBadge({ name }: { name: string }) {
+function UserBadge({
+  name,
+  onOpenProfile,
+}: {
+  name: string
+  onOpenProfile: () => void
+}) {
   const { signOut } = useAuth()
   const initial = name.charAt(0).toUpperCase()
 
   return (
     <div className="flex items-center gap-2">
-      <div className="grid h-8 w-8 place-items-center bg-cerrado font-display text-sm font-bold text-paper">
-        {initial}
-      </div>
-      <div className="hidden leading-none sm:block">
-        <p
+      <button
+        type="button"
+        onClick={onOpenProfile}
+        aria-label="Abrir perfil e meus avisos"
+        className="flex items-center gap-2"
+      >
+        <div className="grid h-8 w-8 place-items-center bg-cerrado font-display text-sm font-bold text-paper">
+          {initial}
+        </div>
+        <span
           title={name}
-          className="max-w-40 truncate text-xs font-semibold text-ink"
+          className="hidden max-w-40 truncate text-xs font-semibold text-ink sm:block"
         >
           {name}
-        </p>
-        <button
-          onClick={signOut}
-          className="font-mono text-[9px] uppercase tracking-wider text-ash underline underline-offset-2 hover:text-terracota"
-        >
-          Sair
-        </button>
-      </div>
+        </span>
+      </button>
       <button
         onClick={signOut}
-        className="text-xs text-ash underline underline-offset-2 hover:text-terracota sm:hidden"
+        className="text-xs text-ash underline underline-offset-2 hover:text-terracota"
       >
         Sair
       </button>
