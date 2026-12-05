@@ -59,7 +59,7 @@ export function createAuthService(auth: AuthGateway | null) {
         provider: "google",
         options: { redirectTo },
       })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async startNativeGoogleOAuth(redirectTo: string): Promise<{
@@ -73,7 +73,7 @@ export function createAuthService(auth: AuthGateway | null) {
         options: { redirectTo, skipBrowserRedirect: true },
       })
       return {
-        error: error?.message ?? null,
+        error: translateAuthError(error?.message ?? null),
         url: data.url,
         flowId: data.flowId ?? null,
       }
@@ -90,11 +90,12 @@ export function createAuthService(auth: AuthGateway | null) {
       try {
         const { error } = await auth.signInWithOtp({ email })
         if (!error || error.status === 429) startOtpCooldown()
-        return { error: error?.message ?? null }
+        return { error: translateAuthError(error?.message ?? null) }
       } catch {
         return {
-          error:
+          error: translateAuthError(
             "Não foi possível enviar o código. Verifique a conexão e tente novamente.",
+          ),
         }
       } finally {
         otpSending = false
@@ -107,7 +108,7 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.verifyOtp({ email, token, type: "email" })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signUpWithPhone(
@@ -116,7 +117,7 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signUp({ phone, password })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signInWithPhone(
@@ -125,13 +126,13 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signInWithPassword({ phone, password })
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signOut(): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signOut()
-      return { error: error?.message ?? null }
+      return { error: translateAuthError(error?.message ?? null) }
     },
   }
 }
