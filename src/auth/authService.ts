@@ -72,9 +72,18 @@ export function createAuthService(auth: AuthGateway | null) {
     async signUpWithPhone(
       phone: string,
       password: string,
+      name?: string,
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
-      const { error } = await auth.signUp({ phone, password })
+      // O nome é opcional e vai somente para user_metadata (full_name), onde
+      // já alimenta o rótulo privado da conta. Sem nome, a chamada mantém
+      // exatamente o formato anterior. Nada é exibido como autoria pública.
+      const fullName = name?.trim()
+      const { error } = await auth.signUp(
+        fullName
+          ? { phone, password, options: { data: { full_name: fullName } } }
+          : { phone, password },
+      )
       return { error: error?.message ?? null }
     },
 

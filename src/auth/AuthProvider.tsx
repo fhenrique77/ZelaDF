@@ -34,6 +34,7 @@ type AuthCtx = {
   signUpWithPhone: (
     phone: string,
     password: string,
+    name?: string,
   ) => Promise<{ error: string | null }>
   signInWithPhone: (
     phone: string,
@@ -175,10 +176,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authService.verifyEmailOtp(email, token)
   }
 
-  const signUpWithPhone = async (phone: string, password: string): Promise<{
+  const signUpWithPhone = async (
+    phone: string,
+    password: string,
+    name?: string,
+  ): Promise<{
     error: string | null
   }> => {
-    return authService.signUpWithPhone(phone, password)
+    return authService.signUpWithPhone(phone, password, name)
   }
 
   const signInWithPhone = async (phone: string, password: string): Promise<{
