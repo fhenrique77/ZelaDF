@@ -154,6 +154,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [dataSource, setDataSource] = useState<"demo" | "supabase" | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null)
   const [operatorUserId, setOperatorUserId] = useState<string | null>(null)
   const [historyResult, setHistoryResult] = useState<StatusHistoryState | null>(
     null,
@@ -226,6 +227,7 @@ export default function App() {
       setVotesUserId(votesFailed ? null : (user?.id ?? null))
       setTruncated(result.truncated)
       setDataSource(result.source)
+      setLoadedAt(new Date())
       setLoadError(
         votesFailed
           ? "Os avisos foram carregados, mas suas confirmações estão indisponíveis. Tente novamente para votar."
@@ -675,6 +677,7 @@ export default function App() {
             statusFilter={statusFilter}
             truncated={truncated}
             loadError={loadError}
+            loadedAt={loadedAt}
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
@@ -914,6 +917,7 @@ export default function App() {
               statusFilter={statusFilter}
               truncated={truncated}
               loadError={loadError}
+              loadedAt={loadedAt}
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}

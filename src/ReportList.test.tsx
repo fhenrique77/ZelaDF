@@ -107,6 +107,42 @@ describe("ReportList: erro de carregamento vs lista vazia", () => {
     await act(async () => button("Novo aviso").click())
     expect(onNewReport).toHaveBeenCalledTimes(1)
   })
+
+  it("mostra a confirmação de carregamento quando a lista está vazia após um carregamento bem-sucedido", async () => {
+    await renderList({ loadedAt: new Date(2026, 11, 5, 11, 44) })
+
+    expect(container.textContent).toContain(
+      "Carregado às 11:44 — nenhum aviso nesta área.",
+    )
+    expect(container.textContent).toContain(
+      "Seja o primeiro a reportar um problema nesta área.",
+    )
+  })
+
+  it("não mostra a confirmação de carregamento quando ainda não houve carregamento bem-sucedido", async () => {
+    await renderList({})
+
+    expect(container.textContent).not.toContain("Carregado às")
+    expect(container.textContent).toContain(
+      "Seja o primeiro a reportar um problema nesta área.",
+    )
+  })
+
+  it("mostra o bloco de erro, e não a confirmação, quando há erro de carregamento", async () => {
+    await renderList({
+      loadError: "Não foi possível carregar os avisos. Tente novamente.",
+      loadedAt: new Date(2026, 11, 5, 11, 44),
+      onRetry: vi.fn(),
+    })
+
+    expect(container.textContent).toContain(
+      "Não foi possível carregar os avisos. Tente novamente.",
+    )
+    expect(container.textContent).not.toContain("Carregado às")
+    expect(container.textContent).not.toContain(
+      "Seja o primeiro a reportar um problema nesta área.",
+    )
+  })
 })
 
 describe("ReportList: rodapé", () => {
