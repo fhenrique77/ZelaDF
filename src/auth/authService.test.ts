@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createAuthService } from "./authService"
+import { createAuthService, translateAuthError } from "./authService"
 import { otpRetrySeconds } from "./otpCooldown"
 
 let clock = Date.now()
@@ -85,7 +85,7 @@ describe("authService", () => {
     )
     expect(otpRetrySeconds()).toBe(0)
     expect((await auth.signInWithEmailOtp("user@example.com")).error).toBe(
-      "rate limited",
+      "Muitas tentativas. Aguarde um pouco e tente novamente.",
     )
     expect(otpRetrySeconds()).toBe(60)
   })
@@ -172,7 +172,7 @@ describe("authService", () => {
     expect(gateway.signOut).toHaveBeenCalledOnce()
   })
 
-  it("normaliza mensagens de erro do provedor", async () => {
+  it("traduz mensagens de erro do provedor para português", async () => {
     const gateway = createGateway()
     gateway.signInWithOtp.mockResolvedValue({
       data: {},
@@ -181,7 +181,66 @@ describe("authService", () => {
     const auth = createAuthService(gateway as never)
 
     await expect(auth.signInWithEmailOtp("user@example.com")).resolves.toEqual({
-      error: "rate limited",
+      error: "Muitas tentativas. Aguarde um pouco e tente novamente.",
     })
+  })
+
+  it("devolve erro genérico em português para mensagem desconhecida do provedor", async () => {
+    const gateway = createGateway()
+    gateway.signInWithPassword.mockResolvedValue({
+      data: {},
+      error: { message: "Unexpected provider failure" },
+    })
+    const auth = createAuthService(gateway as never)
+
+    await expect(
+      auth.signInWithPhone("+5561999999999", "password"),
+    ).resolves.toEqual({
+      error: "Não foi possível concluir. Tente novamente.",
+    })
+  })
+})
+
+describe("translateAuthError", () => {
+  it.each([
+    [
+      'Email address "teste.muse@example.com" is invalid',
+      "Digite um e-mail válido para receber o código.",
+    ],
+    [
+      "User already registered",
+      "Já existe uma conta com esse número. Use “Já tem conta? Entrar”.",
+    ],
+    [
+      "Invalid login credentials",
+      "Número ou senha incorretos. Verifique os dados ou crie uma conta.",
+    ],
+    [
+      "Failed to fetch",
+      "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+    ],
+    [
+      "rate limited",
+      "Muitas tentativas. Aguarde um pouco e tente novamente.",
+    ],
+    [
+      "Too many requests",
+      "Muitas tentativas. Aguarde um pouco e tente novamente.",
+    ],
+    [
+      "something unexpected happened",
+      "Não foi possível concluir. Tente novamente.",
+    ],
+    [
+      "Token has expired or is invalid",
+      "Código inválido ou expirado. Confira o código ou solicite outro.",
+    ],
+    [
+      "Aguarde antes de tentar novamente para synthetic@example.invalid",
+      "Não foi possível concluir. Tente novamente.",
+    ],
+    [null, null],
+  ])("traduz %s para %s", (input, expected) => {
+    expect(translateAuthError(input as string | null)).toBe(expected)
   })
 })
