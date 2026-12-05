@@ -33,37 +33,53 @@ function rememberIntent(open: boolean) {
   }
 }
 
+function clearIntent() {
+  rememberIntent(false)
+  const url = new URL(window.location.href)
+  url.searchParams.delete("account-deletion")
+  window.history.replaceState(window.history.state, "", url)
+}
+
 export function AccountDeletionEntry({
+  authenticatedTriggerOnly = false,
   onContentChanged = () => {},
 }: {
+  authenticatedTriggerOnly?: boolean
   onContentChanged?: () => void
 }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(hasIntent)
+  const wasAuthenticated = useRef(Boolean(user))
   useEffect(() => {
     rememberIntent(open)
   }, [open])
 
+  useEffect(() => {
+    if (authenticatedTriggerOnly && wasAuthenticated.current && !user) {
+      clearIntent()
+      setOpen(false)
+    }
+    wasAuthenticated.current = Boolean(user)
+  }, [authenticatedTriggerOnly, user])
+
   const close = () => {
-    rememberIntent(false)
-    const url = new URL(window.location.href)
-    url.searchParams.delete("account-deletion")
-    window.history.replaceState(window.history.state, "", url)
+    clearIntent()
     setOpen(false)
   }
 
   return (
     <>
-      <button
+      {(!authenticatedTriggerOnly || user) && <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Solicitar exclusão da conta"
         title="Solicitar exclusão da conta"
-        className="min-h-8 px-1 text-xs text-ash underline underline-offset-2 hover:text-cerrado"
+        className="min-h-8 px-1 text-xs whitespace-nowrap text-ash underline underline-offset-2 hover:text-cerrado"
       >
-        Conta
-      </button>
-      {open && (
+        <span className="hidden xl:inline">Solicitar exclusão da conta</span>
+        <span className="xl:hidden">Excluir conta</span>
+      </button>}
+      {open && (!authenticatedTriggerOnly || user || !wasAuthenticated.current) && (
         <AccountDeletionDialog
           // State belongs to the account shown, so an identity change must
           // replace the dialog instance; visitors share the anonymous key.

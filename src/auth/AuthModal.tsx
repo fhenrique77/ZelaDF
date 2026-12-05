@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PRIVACY_POLICY_URL } from "../lib/privacy"
 import { useAuth } from "./AuthProvider"
 import { otpRetrySeconds } from "./otpCooldown"
@@ -20,6 +20,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("email")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   // E-mail OTP state
   const [email, setEmail] = useState("")
@@ -40,8 +41,19 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   }, [googleOAuthError])
 
   useEffect(() => {
+    const opener = document.activeElement
+    dialogRef.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [])
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) onClose()
+      if (event.key === "Escape") {
+        event.preventDefault()
+        if (!loading) onClose()
+      }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
@@ -54,6 +66,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   // Phone state
   const [phone, setPhone] = useState("")
   const [password, setPassword] = useState("")
+  const [name, setName] = useState("")
   const [phoneMode, setPhoneMode] = useState<PhoneMode>("login")
 
   const clearError = () => setError(null)
@@ -121,7 +134,11 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
     try {
       const { error: err } =
         phoneMode === "signup"
-          ? await signUpWithPhone(formatted, password)
+          ? await signUpWithPhone(
+              formatted,
+              password,
+              name.trim() ? name.trim() : undefined,
+            )
           : await signInWithPhone(formatted, password)
 
       if (err) setError(err)
@@ -151,7 +168,9 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         className="animate-drop w-full max-w-sm border border-line bg-paper shadow-2xl"
@@ -344,6 +363,25 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   className={inputCls}
                 />
               </label>
+              {phoneMode === "signup" && (
+                <label className="block">
+                  <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
+                    Nome (opcional)
+                  </span>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Seu nome"
+                    autoComplete="name"
+                    className={inputCls}
+                  />
+                  <span className="mt-1 block text-[11px] leading-relaxed text-ash">
+                    Aparece só para você no cabeçalho. Seus avisos continuam
+                    assinados como “Cidadão”.
+                  </span>
+                </label>
+              )}
               <label className="block">
                 <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
                   Senha{phoneMode === "signup" ? " (mínimo 6 caracteres)" : ""}
