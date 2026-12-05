@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   signInWithGoogle: vi.fn(),
+  signInWithEmailOtp: vi.fn(),
+  verifyEmailOtp: vi.fn(),
   signUpWithPhone: vi.fn(),
   signInWithPhone: vi.fn(),
   googleOAuthError: null as string | null,
@@ -132,16 +134,33 @@ describe("acessibilidade do modal", () => {
   })
 })
 
+async function setInput(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+describe("verificação do código por e-mail", () => {
+  it.each(["123456", "01234567", "0123456789"])("verifica o código completo %s", async (code) => {
+    mocks.signInWithEmailOtp.mockResolvedValue({ error: null })
+    mocks.verifyEmailOtp.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await setInput(container.querySelector('input[type="email"]')!, "teste@example.invalid")
+    await act(async () => button("Enviar código").click())
+    const input = container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!
+    await setInput(input, "12345")
+    expect(button("Verificar").disabled).toBe(true)
+    await setInput(input, code)
+    await act(async () => button("Verificar").click())
+    expect(mocks.verifyEmailOtp).toHaveBeenCalledWith("teste@example.invalid", code)
+  })
+})
+
 describe("cadastro por celular com nome opcional", () => {
-  const setInput = async (input: HTMLInputElement, value: string) => {
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )!.set!.call(input, value)
-      input.dispatchEvent(new Event("input", { bubbles: true }))
-    })
-  }
 
   it("mostra o nome só no cadastro e o envia; sem nome, omite o campo", async () => {
     mocks.signUpWithPhone.mockResolvedValue({ error: null })

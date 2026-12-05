@@ -103,7 +103,7 @@ test("login por e-mail trata falha, verifica código e encerra sessão", async (
   ).toBeEnabled()
   backend.failOtp = false
   await page.getByRole("button", { name: "Enviar código", exact: true }).click()
-  await page.getByPlaceholder("000000").fill("123456")
+  await page.getByLabel("Código de verificação").fill("123456")
   await page.getByRole("button", { name: "Verificar", exact: true }).click()
   await expect(
     page.getByRole("heading", { name: "Entrar no ZelaDF" }),
@@ -138,7 +138,7 @@ test("espera de OTP persiste ao fechar e recarregar e libera reenvio", async ({
   expect(backend.count("/auth/v1/otp")).toBe(1)
   await page.clock.fastForward(61_000)
   await page.getByRole("button", { name: "Enviar código", exact: true }).click()
-  await expect(page.getByPlaceholder("000000")).toBeVisible()
+  await expect(page.getByLabel("Código de verificação")).toBeVisible()
   expect(backend.count("/auth/v1/otp")).toBe(2)
 })
 
@@ -493,7 +493,7 @@ test("páginas públicas abrem o pedido sem exigir Android e login fica acessív
   await expect(page.getByPlaceholder("seu@email.com")).toBeVisible()
   await page.getByPlaceholder("seu@email.com").fill("cidadao@example.invalid")
   await page.getByRole("button", { name: "Enviar código", exact: true }).click()
-  await page.getByPlaceholder("000000").fill("123456")
+  await page.getByLabel("Código de verificação").fill("123456")
   await page.getByRole("button", { name: "Verificar", exact: true }).click()
   await expect(
     dialog.getByRole("button", { name: "Registrar solicitação", exact: true }),
