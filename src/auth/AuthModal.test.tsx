@@ -160,8 +160,74 @@ describe("verificação do código por e-mail", () => {
   })
 })
 
-describe("cadastro por celular com nome opcional", () => {
+describe("login por celular com colar/preenchimento automático", () => {
+  it("envia valores preenchidos no formulário sem eventos de digitação", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    container.querySelector<HTMLInputElement>('input[type="tel"]')!.value =
+      "61999999999"
+    container.querySelector<HTMLInputElement>('input[type="password"]')!.value =
+      "senha123"
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith("+5561999999999", "senha123")
+  })
 
+  it("bloqueia o envio incompleto e aceita senha informada por evento input", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+
+    const phoneInput = container.querySelector<HTMLInputElement>(
+      'input[type="tel"]',
+    )!
+    const passwordInput = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )!
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).not.toHaveBeenCalled()
+
+    // Telefone digitado normalmente.
+    await setInput(phoneInput, "61999999999")
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).not.toHaveBeenCalled()
+
+    // Senha colada ou preenchida pelo gerenciador: o valor é definido e um
+    // evento input é disparado, sem digitação tecla a tecla.
+    await setInput(passwordInput, "senha123")
+    expect(button("Entrar").disabled).toBe(false)
+
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+    )
+  })
+
+  it("expõe autoComplete para celular e senha", async () => {
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    expect(
+      container
+        .querySelector('input[type="tel"]')!
+        .getAttribute("autoComplete"),
+    ).toBe("tel")
+    expect(
+      container
+        .querySelector('input[type="password"]')!
+        .getAttribute("autoComplete"),
+    ).toBe("current-password")
+
+    await act(async () => button("Não tem conta? Criar agora").click())
+    expect(
+      container
+        .querySelector('input[type="password"]')!
+        .getAttribute("autoComplete"),
+    ).toBe("new-password")
+  })
+})
+
+describe("cadastro por celular com nome opcional", () => {
   it("mostra o nome só no cadastro e o envia; sem nome, omite o campo", async () => {
     mocks.signUpWithPhone.mockResolvedValue({ error: null })
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))

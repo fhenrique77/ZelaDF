@@ -125,24 +125,37 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   }
 
   // ── Phone ──
-  const handlePhone = async () => {
-    if (loading || !phone.trim() || !password) return
+  const handlePhone = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (loading) return
+    const fields = new FormData(event.currentTarget)
+    const number = String(fields.get("phone") ?? "").trim()
+    const enteredPassword = String(fields.get("password") ?? "")
+    const enteredName = String(fields.get("name") ?? "").trim()
+    if (!number || !enteredPassword) {
+      setError("Preencha o celular e a senha.")
+      return
+    }
+    if (phoneMode === "signup" && enteredPassword.length < 6) {
+      setError("Use uma senha com pelo menos 6 caracteres.")
+      return
+    }
     setLoading(true)
     clearError()
 
-    const formatted = phone.trim().startsWith("+")
-      ? phone.trim()
-      : `+55${phone.trim().replace(/\D/g, "")}`
+    const formatted = number.startsWith("+")
+      ? number
+      : `+55${number.replace(/\D/g, "")}`
 
     try {
       const { error: err } =
         phoneMode === "signup"
           ? await signUpWithPhone(
               formatted,
-              password,
-              name.trim() ? name.trim() : undefined,
+              enteredPassword,
+              enteredName || undefined,
             )
-          : await signInWithPhone(formatted, password)
+          : await signInWithPhone(formatted, enteredPassword)
 
       if (err) setError(err)
       else onClose()
@@ -350,7 +363,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
 
           {/* ── Phone + Password ── */}
           {tab === "phone" && (
-            <>
+            <form className="space-y-3" onSubmit={handlePhone}>
               <p className="text-center text-sm text-ash">
                 {phoneMode === "signup"
                   ? "Crie sua conta com número e senha."
@@ -362,8 +375,11 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                 </span>
                 <input
                   type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  name="phone"
+                  required
+                  defaultValue={phone}
+                  onInput={(e) => setPhone(e.currentTarget.value)}
+                  autoComplete="tel"
                   placeholder="61999999999"
                   className={inputCls}
                 />
@@ -375,8 +391,9 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   </span>
                   <input
                     type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    name="name"
+                    defaultValue={name}
+                    onInput={(e) => setName(e.currentTarget.value)}
                     placeholder="Seu nome"
                     autoComplete="name"
                     className={inputCls}
@@ -393,21 +410,21 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                 </span>
                 <input
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  name="password"
+                  required
+                  minLength={phoneMode === "signup" ? 6 : undefined}
+                  defaultValue={password}
+                  onInput={(e) => setPassword(e.currentTarget.value)}
+                  autoComplete={
+                    phoneMode === "signup" ? "new-password" : "current-password"
+                  }
                   placeholder="••••••"
                   className={inputCls}
-                  onKeyDown={(e) => e.key === "Enter" && handlePhone()}
                 />
               </label>
               <button
-                onClick={handlePhone}
-                disabled={
-                  loading ||
-                  !phone.trim() ||
-                  !password ||
-                  (phoneMode === "signup" && password.length < 6)
-                }
+                type="submit"
+                disabled={loading}
                 className="w-full bg-cerrado py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {loading
@@ -417,6 +434,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                     : "Entrar"}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setPhoneMode(phoneMode === "login" ? "signup" : "login")
                   clearError()
@@ -427,7 +445,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   ? "Não tem conta? Criar agora"
                   : "Já tem conta? Entrar"}
               </button>
-            </>
+            </form>
           )}
 
           <p className="border-t border-line pt-3 text-center text-xs leading-relaxed text-ink/80">
