@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { Report } from "./data"
+import { ReportList } from "./ReportList"
+
+const reportA: Report = {
+  id: "report-A",
+  category: "buraco",
+  title: "Buraco no local A",
+  description: "Descrição do aviso A",
+  ra: "Plano Piloto",
+  address: "Endereço de teste A",
+  lat: -15.79,
+  lng: -47.88,
+  photo: "",
+  status: "aberto",
+  confirmations: 0,
+  createdAt: "2026-09-05T12:00:00Z",
+  isOwner: true,
+}
+
+let container: HTMLDivElement
+let root: Root
+
+function renderList(props: Partial<Parameters<typeof ReportList>[0]> = {}) {
+  return act(async () =>
+    root.render(
+      <ReportList
+        reports={[]}
+        selectedId={null}
+        activeCats={new Set()}
+        statusFilter="todos"
+        truncated={false}
+        onToggleCat={vi.fn()}
+        onStatus={vi.fn()}
+        onSelect={vi.fn()}
+        {...props}
+      />,
+    ),
+  )
+}
+
+function button(text: string): HTMLButtonElement {
+  const result = [...container.querySelectorAll("button")].find((element) =>
+    element.textContent?.trim() === text,
+  )
+  if (!result) throw new Error(`Botão não encontrado: ${text}`)
+  return result
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  container = document.createElement("div")
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+})
+
+describe("ReportList: erro de carregamento vs lista vazia", () => {
+  it("mostra o erro e o botão de retry, sem o texto de lista vazia", async () => {
+    const onRetry = vi.fn()
+    await renderList({
+      loadError: "Não foi possível carregar os avisos. Tente novamente.",
+      onRetry,
+    })
+
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(container.textContent).toContain(
+      "Não foi possível carregar os avisos. Tente novamente.",
+    )
+    expect(container.textContent).not.toContain(
+      "Seja o primeiro a reportar um problema nesta área.",
+    )
+    await act(async () => button("Tentar novamente").click())
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it("não mostra o bloco de erro quando há avisos, mesmo com loadError", async () => {
+    await renderList({
+      reports: [reportA],
+      loadError: "Os avisos foram carregados, mas suas confirmações estão indisponíveis.",
+    })
+
+    expect(container.textContent).not.toContain("suas confirmações estão indisponíveis")
+    expect(container.textContent).toContain(reportA.title)
+    expect(container.textContent).not.toContain(
+      "Seja o primeiro a reportar um problema nesta área.",
+    )
+  })
+
+  it("mostra o convite e o botão Novo aviso quando a lista está vazia sem erro", async () => {
+    const onNewReport = vi.fn()
+    await renderList({ onNewReport })
+
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(container.textContent).toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+    await act(async () => button("Novo aviso").click())
+    expect(onNewReport).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("ReportList: rodapé", () => {
+  it("exibe os telefones de emergência com espaço após os dois-pontos", async () => {
+    await renderList()
+
+    expect(container.textContent).toContain("Emergências: 193 / 199.")
+    expect(container.textContent).not.toContain("Emergências:193")
+  })
+})

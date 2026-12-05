@@ -148,12 +148,13 @@ test("falha de leitura mostra erro e permite recuperação sem dados de demonstr
 }) => {
   backend.failRead = true
   await backend.open(page)
-  await expect(page.getByRole("alert")).toContainText(
+  const loadAlert = page.getByRole("alert")
+  await expect(loadAlert).toContainText(
     "Não foi possível carregar os avisos",
   )
   await expect(page.getByText(/Modo demonstração/)).toHaveCount(0)
   backend.failRead = false
-  await page
+  await loadAlert
     .getByRole("button", { name: "tentar novamente", exact: true })
     .click()
   await expect(page.getByRole("alert")).toBeHidden()
