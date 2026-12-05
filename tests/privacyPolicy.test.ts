@@ -24,4 +24,9 @@ describe("public privacy notice", () => {
     expect(policy).toContain("Retenção e exclusão")
     expect(policy).toContain("exclusão completa de conta ainda não é automática")
   })
+
+  it("describes the deletion request as registered in the app", () => {
+    expect(policy).toContain("O registro do pedido é feito no aplicativo")
+    expect(policy).toContain("processada manualmente pelo responsável")
+  })
 })
