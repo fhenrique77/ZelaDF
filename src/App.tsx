@@ -36,6 +36,7 @@ import { AuthModal } from "./auth/AuthModal"
 import { ProfilePanel } from "./ProfilePanel"
 import { AccountDeletionEntry } from "./AccountDeletion"
 import { getCurrentPosition, type LatLng } from "./lib/gps"
+import { parseCoordinates } from "./lib/coordinates"
 import { PRIVACY_POLICY_URL } from "./lib/privacy"
 
 const CATEGORY_LIST = Object.values(CATEGORIES)
@@ -141,6 +142,10 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState<Status | "todos">("todos")
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState<LatLng | null>(null)
+  const [showCoordsForm, setShowCoordsForm] = useState(false)
+  const [coordsLat, setCoordsLat] = useState("")
+  const [coordsLng, setCoordsLng] = useState("")
+  const [coordsError, setCoordsError] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [voted, setVoted] = useState<Set<string>>(new Set())
   const [votesUserId, setVotesUserId] = useState<string | null>(null)
@@ -648,7 +653,10 @@ export default function App() {
             onContentChanged={() => setReloadRevision((value) => value + 1)}
           />
           {user ? (
-            <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
+            <UserBadge
+              name={userName}
+              onOpenProfile={() => setShowProfile(true)}
+            />
           ) : (
             <button
               onClick={() => setShowAuth(true)}
@@ -775,11 +783,89 @@ export default function App() {
             <div className="animate-drop pointer-events-none absolute left-1/2 top-4 z-[500] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 border border-cerrado bg-cerrado px-4 py-2.5 text-center text-sm font-medium text-paper shadow-lg">
               Toque no mapa para marcar o local
               <button
-                onClick={() => setAdding(false)}
+                onClick={() => {
+                  setAdding(false)
+                  setShowCoordsForm(false)
+                }}
                 className="pointer-events-auto ml-3 font-mono text-[10px] uppercase tracking-wider underline underline-offset-2"
               >
                 cancelar
               </button>
+              {!showCoordsForm && (
+                <button
+                  type="button"
+                  onClick={() => setShowCoordsForm(true)}
+                  className="pointer-events-auto mt-2 block w-full border border-paper/60 px-3 py-1.5 text-xs font-semibold underline underline-offset-2"
+                >
+                  Digitar coordenadas
+                </button>
+              )}
+              {showCoordsForm && (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    const result = parseCoordinates(coordsLat, coordsLng)
+                    if (result.error) {
+                      setCoordsError(result.error)
+                      return
+                    }
+                    setCoordsError(null)
+                    setShowCoordsForm(false)
+                    setDraft(result.coords)
+                  }}
+                  className="pointer-events-auto mt-3 border-t border-paper/40 pt-3 text-left"
+                >
+                  <p className="text-xs font-semibold">Digitar coordenadas</p>
+                  <p className="mt-1 text-xs opacity-90">
+                    Use coordenadas decimais, por exemplo -15.7939, -47.8828.
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <label className="block text-left">
+                      <span className="block text-[11px]">Latitude</span>
+                      <input
+                        value={coordsLat}
+                        onChange={(event) => setCoordsLat(event.target.value)}
+                        inputMode="decimal"
+                        placeholder="Ex.: -15.7939"
+                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 outline-none"
+                      />
+                    </label>
+                    <label className="block text-left">
+                      <span className="block text-[11px]">Longitude</span>
+                      <input
+                        value={coordsLng}
+                        onChange={(event) => setCoordsLng(event.target.value)}
+                        inputMode="decimal"
+                        placeholder="Ex.: -47.8828"
+                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 outline-none"
+                      />
+                    </label>
+                  </div>
+                  {coordsError && (
+                    <p role="alert" className="mt-2 text-xs font-semibold">
+                      {coordsError}
+                    </p>
+                  )}
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 border border-paper bg-paper px-3 py-1.5 text-xs font-semibold text-cerrado"
+                    >
+                      Usar estas coordenadas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCoordsForm(false)
+                        setCoordsError(null)
+                      }}
+                      className="flex-1 border border-paper/60 px-3 py-1.5 text-xs font-semibold"
+                    >
+                      Voltar
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
 
@@ -977,7 +1063,10 @@ export default function App() {
 
       {/* Toast notification */}
       {toast && (
-        <div role="status" className="animate-drop fixed left-1/2 top-20 z-[900] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 border border-line bg-paper px-4 py-3 text-center text-sm text-ink shadow-lg safe-area-top lg:top-4">
+        <div
+          role="status"
+          className="animate-drop fixed left-1/2 top-20 z-[900] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 border border-line bg-paper px-4 py-3 text-center text-sm text-ink shadow-lg safe-area-top lg:top-4"
+        >
           <p>{toast}</p>
           <button
             onClick={() => setToast(null)}
