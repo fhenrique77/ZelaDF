@@ -146,8 +146,8 @@ async function fillTitleRaAndAddress(
       title,
     ),
   )
-  await act(async () => setInputValue(inputByPlaceholder("Asa Sul"), ra))
-  await act(async () => setInputValue(inputByPlaceholder("SQS 510"), address))
+  await act(async () => setInputValue(inputByPlaceholder("Ex.: Asa Sul"), ra))
+  await act(async () => setInputValue(inputByPlaceholder("Ex.: SQS 510"), address))
 }
 
 async function acceptConsent() {
@@ -163,12 +163,12 @@ describe("publish button and address suggestion", () => {
     mockReverseGeocode.mockReturnValueOnce(
       new Promise((resolve) => { resolveSuggestion = resolve }),
     )
-    const addressInput = inputByPlaceholder("SQS 510")
+    const addressInput = inputByPlaceholder("Ex.: SQS 510")
     await act(async () => buttonByText("Sugerir endereço").click())
     await act(async () => setInputValue(addressInput, "SQS 509"))
     await act(async () => resolveSuggestion({ ra: "Asa Sul", address: "SHIGS 713" }))
-    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 509")
-    expect(inputByPlaceholder("Asa Sul").value).toBe("")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SQS 509")
+    expect(inputByPlaceholder("Ex.: Asa Sul").value).toBe("")
   })
 
   it("shows which fields are still missing under the publish button", async () => {
@@ -189,9 +189,49 @@ describe("publish button and address suggestion", () => {
     expect(container.textContent).toContain("endereço")
   })
 
+  it("opens with no category selected and blocks submit until one is chosen", async () => {
+    expect(container.textContent).toContain("Escolha o tipo de problema")
+    expect(container.textContent).not.toContain("Contato sugerido")
+    expect(container.textContent).toContain("tipo de problema")
+    await fillTitleRaAndAddress("Buraco fundo", "Asa Sul", "SQS 510")
+    await acceptConsent()
+    await act(async () => buttonByText("Publicar aviso").click())
+    expect(container.textContent).toContain("Selecione uma categoria válida.")
+    expect(onSubmit).not.toHaveBeenCalled()
+    const buracoButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("Buraco na via"),
+    )!
+    await act(async () => buracoButton.click())
+    expect(container.textContent).not.toContain("tipo de problema")
+    expect(container.textContent).toContain("Contato sugerido: Novacap")
+    await act(async () => buttonByText("Publicar aviso").click())
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it("drops região administrativa and endereço from the missing list after the suggestion fills them", async () => {
+    mockReverseGeocode.mockResolvedValue({
+      ra: "Asa Sul",
+      address: "SHIGS 713",
+    })
+    const missingHint = () =>
+      container.querySelector('p[role="status"]')?.textContent ?? ""
+    expect(missingHint()).toContain("região administrativa")
+    expect(missingHint()).toContain("endereço")
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => {})
+    expect(inputByPlaceholder("Ex.: Asa Sul").value).toBe("Asa Sul")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SHIGS 713")
+    expect(missingHint()).not.toContain("região administrativa")
+    expect(missingHint()).not.toContain("endereço")
+  })
+
   it("shows the validation error when submitting with a too-short title", async () => {
     await fillTitleRaAndAddress("Abc", "Asa Sul", "SQS 510")
     await acceptConsent()
+    const buracoButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("Buraco na via"),
+    )!
+    await act(async () => buracoButton.click())
     await act(async () => buttonByText("Publicar aviso").click())
     expect(container.textContent).toContain(
       "O título deve ter pelo menos 5 caracteres.",
@@ -209,9 +249,9 @@ describe("publish button and address suggestion", () => {
     await act(async () => {})
     expect(container.textContent).toContain("Endereço atual: SQS 510")
     expect(container.textContent).toContain("Sugerido: SHIGS 713")
-    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 510")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SQS 510")
     await act(async () => buttonByText("Usar sugestão").click())
-    expect(inputByPlaceholder("SQS 510").value).toBe("SHIGS 713")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SHIGS 713")
     expect(container.textContent).not.toContain("Sugestão diferente")
   })
 
@@ -222,8 +262,8 @@ describe("publish button and address suggestion", () => {
     })
     await act(async () => buttonByText("Sugerir endereço").click())
     await act(async () => {})
-    expect(inputByPlaceholder("Asa Sul").value).toBe("Asa Sul")
-    expect(inputByPlaceholder("SQS 510").value).toBe("SHIGS 713")
+    expect(inputByPlaceholder("Ex.: Asa Sul").value).toBe("Asa Sul")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SHIGS 713")
     expect(container.textContent).not.toContain("Sugestão diferente")
   })
 
@@ -236,7 +276,7 @@ describe("publish button and address suggestion", () => {
     await act(async () => buttonByText("Sugerir endereço").click())
     await act(async () => {})
     await act(async () => buttonByText("Manter o meu").click())
-    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 510")
+    expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SQS 510")
     expect(container.textContent).not.toContain("Sugestão diferente")
   })
 })

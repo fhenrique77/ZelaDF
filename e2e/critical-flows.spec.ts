@@ -207,6 +207,10 @@ test("criação valida consentimento e foto, envia apenas campos públicos", asy
     .locator(".leaflet-container")
     .click({ position: { x: 90, y: 200 } })
   const form = page.locator("form")
+  const category = form.getByRole("button", { name: /Buraco na via/ })
+  await expect(category).toHaveAttribute("aria-pressed", "false")
+  await category.click()
+  await expect(category).toHaveAttribute("aria-pressed", "true")
   expect(backend.geocodingRequests).toBe(0)
   await form
     .getByRole("button", { name: "Sugerir endereço", exact: true })
@@ -218,8 +222,8 @@ test("criação valida consentimento e foto, envia apenas campos públicos", asy
   await form
     .getByPlaceholder("Ex.: Buraco fundo na faixa da direita")
     .fill("Novo aviso sintético")
-  await form.getByPlaceholder("Asa Sul", { exact: true }).fill("Asa Sul")
-  await form.getByPlaceholder("SQS 510").fill("Endereço de teste")
+  await form.getByRole("textbox", { name: /Região adm\./ }).fill("Asa Sul")
+  await form.getByRole("textbox", { name: /Endereço/ }).fill("Endereço de teste")
   await expect(form.getByRole("status")).toContainText("aceite das regras")
   await form.getByRole("button", { name: "Publicar aviso" }).click()
   await expect(form.getByRole("alert")).toContainText("aceita as Regras")
