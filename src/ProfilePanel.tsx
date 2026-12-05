@@ -24,7 +24,7 @@ export function ProfilePanel({
   user: User
   displayName: string
   showMyReports: boolean
-  reports: Report[]
+  reports: Report[] | null
   onShowMyReports: () => void
   onSelectReport: (id: string) => void
   onBlocksChanged: () => void
@@ -48,15 +48,20 @@ export function ProfilePanel({
   const nameUnchanged = name.trim() === storedName.trim()
   // Somente os avisos da própria conta, limitados à área do mapa carregada
   // (até 200 avisos); sem nova busca — usa os reports já carregados no App.
-  const myReports = reports.filter((report) => report.isOwner)
+  const myReports = reports?.filter((report) => report.isOwner)
 
   const saveName = async () => {
     if (nameUnchanged || savingName) return
     setSavingName(true)
     setNameError(null)
-    const { error } = await onUpdateDisplayName(name.trim() || null)
-    setSavingName(false)
-    if (error) setNameError(error)
+    try {
+      const { error } = await onUpdateDisplayName(name.trim() || null)
+      if (error) setNameError(error)
+    } catch {
+      setNameError("Não foi possível salvar o nome. Tente novamente.")
+    } finally {
+      setSavingName(false)
+    }
   }
 
   return (
@@ -165,7 +170,7 @@ export function ProfilePanel({
             <p className="mt-1.5 text-xs leading-relaxed text-ash">
               Mostra somente os seus avisos nesta área do mapa.
             </p>
-            {myReports.length > 0 ? (
+            {myReports === undefined ? null : myReports.length > 0 ? (
               <ul className="mt-3 space-y-2">
                 {myReports.map((report) => (
                   <li key={report.id}>
