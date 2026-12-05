@@ -170,8 +170,7 @@ export function ReportList({
       </ul>
 
       <p className="border-t border-line px-5 py-4 text-xs leading-relaxed text-ash">
-        Órgão responsável indicado é uma orientação. Emergências:{' '}
-        <span className="font-mono text-ink">193 / 199</span>.
+        Órgão responsável indicado é uma orientação. Emergências: <span className="font-mono text-ink">193 / 199</span>.
       </p>
     </div>
   )
