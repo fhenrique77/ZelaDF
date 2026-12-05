@@ -161,7 +161,19 @@ describe("verificação do código por e-mail", () => {
 })
 
 describe("login por celular com colar/preenchimento automático", () => {
-  it("habilita o botão Entrar quando a senha chega por evento input após o telefone digitado", async () => {
+  it("envia valores preenchidos no formulário sem eventos de digitação", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    container.querySelector<HTMLInputElement>('input[type="tel"]')!.value =
+      "61999999999"
+    container.querySelector<HTMLInputElement>('input[type="password"]')!.value =
+      "senha123"
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith("+5561999999999", "senha123")
+  })
+
+  it("bloqueia o envio incompleto e aceita senha informada por evento input", async () => {
     mocks.signInWithPhone.mockResolvedValue({ error: null })
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
     await act(async () => button("Celular").click())
@@ -172,11 +184,13 @@ describe("login por celular com colar/preenchimento automático", () => {
     const passwordInput = container.querySelector<HTMLInputElement>(
       'input[type="password"]',
     )!
-    expect(button("Entrar").disabled).toBe(true)
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).not.toHaveBeenCalled()
 
     // Telefone digitado normalmente.
     await setInput(phoneInput, "61999999999")
-    expect(button("Entrar").disabled).toBe(true)
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).not.toHaveBeenCalled()
 
     // Senha colada ou preenchida pelo gerenciador: o valor é definido e um
     // evento input é disparado, sem digitação tecla a tecla.
