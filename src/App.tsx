@@ -678,6 +678,10 @@ export default function App() {
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
+            showMyReports={showMyReports}
+            onToggleMyReports={
+              user ? () => setShowMyReports((current) => !current) : undefined
+            }
           />
         </aside>
 
@@ -910,6 +914,10 @@ export default function App() {
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}
+              showMyReports={showMyReports}
+              onToggleMyReports={
+                user ? () => setShowMyReports((current) => !current) : undefined
+              }
             />
           </div>
         </div>

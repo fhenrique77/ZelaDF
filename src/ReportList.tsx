@@ -26,6 +26,8 @@ export function ReportList({
   onToggleCat,
   onStatus,
   onSelect,
+  showMyReports,
+  onToggleMyReports,
 }: {
   reports: Report[]
   selectedId: string | null
@@ -35,6 +37,8 @@ export function ReportList({
   onToggleCat: (id: CategoryId) => void
   onStatus: (s: Status | 'todos') => void
   onSelect: (id: string) => void
+  showMyReports?: boolean
+  onToggleMyReports?: () => void
 }) {
   return (
     <div className="flex min-h-0 flex-col">
@@ -76,6 +80,21 @@ export function ReportList({
             </button>
           ))}
         </div>
+
+        {onToggleMyReports && (
+          <button
+            type="button"
+            onClick={onToggleMyReports}
+            aria-pressed={showMyReports ?? false}
+            className={`mt-3 w-full border px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+              showMyReports
+                ? 'border-cerrado bg-cerrado text-paper'
+                : 'border-line text-ash hover:border-ink hover:text-ink'
+            }`}
+          >
+            👤 Meus avisos
+          </button>
+        )}
 
         {truncated && (
           <p className="mt-3 border-l-2 border-terracota bg-terracota/[0.06] px-3 py-2 text-xs leading-relaxed text-ash" role="status">
