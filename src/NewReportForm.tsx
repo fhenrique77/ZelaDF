@@ -32,7 +32,7 @@ export function NewReportForm({
   onCancel: () => void
   onSubmit: (data: SubmitData) => Promise<void>
 }) {
-  const [category, setCategory] = useState<CategoryId>("buraco")
+  const [category, setCategory] = useState<CategoryId | null>(null)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [ra, setRa] = useState("")
@@ -53,11 +53,12 @@ export function NewReportForm({
   const locationEditRevision = useRef(0)
   const submissionRef = useRef<{ fingerprint: string; key: string } | null>(null)
 
-  const c = CATEGORIES[category]
+  const c = category ? CATEGORIES[category] : null
   // Campos que ainda faltam para publicar, com os mesmos limites mínimos
   // usados por validateReport — o botão nunca fica travado sem explicação.
   const missingFields = (): string[] => {
     const missing: string[] = []
+    if (!category) missing.push("tipo de problema")
     const titleLength = title.trim().length
     if (titleLength === 0) missing.push("título")
     else if (titleLength < REPORT_LIMITS.titleMin)
@@ -165,6 +166,12 @@ export function NewReportForm({
       setError(errors[0])
       return
     }
+    // validateReport já rejeita categoria nula, mas o TypeScript não
+    // estreita o tipo a partir disso — garante aqui antes de enviar.
+    if (!category) {
+      setError("Selecione uma categoria válida.")
+      return
+    }
     if (!publicationAcknowledged) {
       setError(
         "Confirme que leu a Política de Privacidade e aceita as Regras da comunidade para publicar.",
@@ -261,12 +268,20 @@ export function NewReportForm({
             </div>
           </div>
 
-          <div className="border-l-2 border-cerrado bg-cerrado/[0.06] px-3 py-2">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-cerrado">
-              Contato sugerido: {c.orgaoSigla}
-            </p>
-            <p className="text-xs text-ash">{c.orgao}</p>
-          </div>
+          {c ? (
+            <div className="border-l-2 border-cerrado bg-cerrado/[0.06] px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-cerrado">
+                Contato sugerido: {c.orgaoSigla}
+              </p>
+              <p className="text-xs text-ash">{c.orgao}</p>
+            </div>
+          ) : (
+            <div className="border-l-2 border-cerrado bg-cerrado/[0.06] px-3 py-2">
+              <p className="text-xs text-ash">
+                Escolha o tipo de problema para ver o órgão responsável.
+              </p>
+            </div>
+          )}
 
           <div className="border border-line bg-concrete/40 px-3 py-2.5">
             <p className="text-xs leading-relaxed text-ash">
@@ -306,7 +321,7 @@ export function NewReportForm({
                   }}
                   minLength={REPORT_LIMITS.raMin}
                   maxLength={REPORT_LIMITS.raMax}
-                  placeholder={geocoding ? "Detectando…" : "Asa Sul"}
+                  placeholder={geocoding ? "Detectando…" : "Ex.: Asa Sul"}
                   className={inputCls}
                 />
                 {geocoding && (
@@ -327,7 +342,7 @@ export function NewReportForm({
                   }}
                   minLength={REPORT_LIMITS.addressMin}
                   maxLength={REPORT_LIMITS.addressMax}
-                  placeholder={geocoding ? "Detectando…" : "SQS 510"}
+                  placeholder={geocoding ? "Detectando…" : "Ex.: SQS 510"}
                   className={inputCls}
                 />
                 {geocoding && (

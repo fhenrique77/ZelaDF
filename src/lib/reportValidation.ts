@@ -20,7 +20,7 @@ export const ACCEPTED_PHOTO_TYPES = [
 export const PHOTO_ACCEPT = ACCEPTED_PHOTO_TYPES.join(",")
 
 export type ReportValidationInput = {
-  category: CategoryId
+  category: CategoryId | null
   title: string
   description: string
   ra: string
@@ -94,7 +94,10 @@ export function validateReport(input: ReportValidationInput): string[] {
 export function validateEditableReport(input: EditableReportInput): string[] {
   const errors: string[] = []
 
-  if (!Object.prototype.hasOwnProperty.call(CATEGORIES, input.category)) {
+  if (
+    !input.category ||
+    !Object.prototype.hasOwnProperty.call(CATEGORIES, input.category)
+  ) {
     errors.push("Selecione uma categoria válida.")
   }
 
