@@ -72,8 +72,7 @@ describe("ReportList: erro de carregamento vs lista vazia", () => {
       onRetry,
     })
 
-    expect(container.querySelector('[role="alert"]')).not.toBeNull()
-    expect(container.textContent).toContain("Não foi possível carregar os avisos.")
+    expect(container.querySelector('[role="alert"]')).toBeNull()
     expect(container.textContent).toContain(
       "Não foi possível carregar os avisos. Tente novamente.",
     )
@@ -90,7 +89,7 @@ describe("ReportList: erro de carregamento vs lista vazia", () => {
       loadError: "Os avisos foram carregados, mas suas confirmações estão indisponíveis.",
     })
 
-    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(container.textContent).not.toContain("suas confirmações estão indisponíveis")
     expect(container.textContent).toContain(reportA.title)
     expect(container.textContent).not.toContain(
       "Seja o primeiro a reportar um problema nesta área.",

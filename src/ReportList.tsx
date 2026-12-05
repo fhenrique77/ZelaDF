@@ -131,11 +131,8 @@ export function ReportList({
           )
         })}
         {loadError && reports.length === 0 ? (
-          <li role="alert" className="px-5 py-10 text-center">
+          <li className="px-5 py-10 text-center">
             <p className="text-sm font-semibold text-terracota">
-              Não foi possível carregar os avisos.
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-ash">
               {loadError}
             </p>
             {onRetry && (
