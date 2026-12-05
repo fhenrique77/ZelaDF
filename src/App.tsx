@@ -130,9 +130,10 @@ function MapViewportObserver({
 }
 
 export default function App() {
-  const { user, loading: authLoading, signOut } = useAuth()
+  const { user, loading: authLoading, signOut, updateDisplayName } = useAuth()
 
   const [reports, setReports] = useState<Report[]>([])
+  const [reportsUserId, setReportsUserId] = useState<string | null>(null)
   const [queryBounds, setQueryBounds] = useState<ReportBounds | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -223,6 +224,7 @@ export default function App() {
       if (requestId !== loadRequestRef.current) return
 
       setReports(result.reports)
+      setReportsUserId(user?.id ?? null)
       setVoted(votes)
       setVotesUserId(votesFailed ? null : (user?.id ?? null))
       setTruncated(result.truncated)
@@ -950,13 +952,21 @@ export default function App() {
       {/* Profile panel */}
       {showProfile && user && (
         <ProfilePanel
+          key={user.id}
           user={user}
           displayName={userName}
           showMyReports={showMyReports}
+          reports={reportsUserId === user.id ? reports : null}
           onShowMyReports={() => {
             setShowMyReports(true)
             setShowProfile(false)
           }}
+          onSelectReport={(id) => {
+            setShowProfile(false)
+            selectReport(id)
+          }}
+          onBlocksChanged={() => setReloadRevision((v) => v + 1)}
+          onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
             void signOut()
             setShowProfile(false)

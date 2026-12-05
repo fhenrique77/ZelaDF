@@ -8,9 +8,16 @@ const mocks = vi.hoisted(() => ({
   user: { id: "account-a" } as { id: string } | null,
   fetch: vi.fn(),
   request: vi.fn(),
+  clearBlocks: vi.fn(),
 }))
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({ user: mocks.user, loading: false }),
+}))
+vi.mock("./lib/communitySafety", () => ({
+  blockReportAuthor: vi.fn(),
+  clearCommunityBlocks: mocks.clearBlocks,
+  flagReport: vi.fn(),
+  FLAG_REASONS: { spam: "Spam" },
 }))
 vi.mock("./lib/accountDeletion", () => ({
   fetchAccountDeletionRequest: mocks.fetch,
@@ -18,6 +25,26 @@ vi.mock("./lib/accountDeletion", () => ({
 }))
 
 import { ProfilePanel } from "./ProfilePanel"
+import type { Report } from "./data"
+
+function sampleReport(overrides: Partial<Report> = {}): Report {
+  return {
+    id: "report-1",
+    category: "buraco",
+    title: "Buraco na pista",
+    description: "",
+    ra: "Asa Sul",
+    address: "",
+    lat: -15.79,
+    lng: -47.88,
+    photo: "",
+    status: "aberto",
+    createdAt: "2026-12-05T00:00:00Z",
+    confirmations: 0,
+    isOwner: true,
+    ...overrides,
+  }
+}
 
 function panelUser(overrides: Partial<User> = {}): User {
   return {
@@ -33,6 +60,9 @@ let container: HTMLDivElement
 let root: Root
 const callbacks = {
   onShowMyReports: vi.fn(),
+  onSelectReport: vi.fn(),
+  onBlocksChanged: vi.fn(),
+  onUpdateDisplayName: vi.fn(),
   onSignOut: vi.fn(),
   onClose: vi.fn(),
 }
@@ -40,6 +70,8 @@ const callbacks = {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   mocks.fetch.mockResolvedValue(null)
+  mocks.clearBlocks.mockResolvedValue(undefined)
+  callbacks.onUpdateDisplayName.mockResolvedValue({ error: null })
   container = document.createElement("div")
   document.body.append(container)
   root = createRoot(container)
@@ -55,6 +87,7 @@ afterEach(async () => {
 async function renderPanel(
   user: User,
   showMyReports = false,
+  reports: Report[] = [],
 ) {
   await act(async () =>
     root.render(
@@ -62,12 +95,35 @@ async function renderPanel(
         user={user}
         displayName="Maria da Silva"
         showMyReports={showMyReports}
+        reports={reports}
         onShowMyReports={callbacks.onShowMyReports}
+        onSelectReport={callbacks.onSelectReport}
+        onBlocksChanged={callbacks.onBlocksChanged}
+        onUpdateDisplayName={callbacks.onUpdateDisplayName}
         onSignOut={callbacks.onSignOut}
         onClose={callbacks.onClose}
       />,
     ),
   )
+}
+
+function nameInput(): HTMLInputElement {
+  const result = container.querySelector<HTMLInputElement>(
+    'input[aria-label="Nome"]',
+  )
+  if (!result) throw new Error("Campo de nome não encontrado")
+  return result
+}
+
+async function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  )!.set!
+  await act(async () => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
 }
 
 function button(text: string): HTMLButtonElement {
@@ -128,5 +184,125 @@ describe("ProfilePanel", () => {
     await renderPanel(panelUser(), true)
 
     expect(button("Meus avisos").getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("inicia o campo de nome com o nome armazenado, não com o rótulo exibido", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    expect(nameInput().value).toBe("Maria da Silva")
+  })
+
+  it("deixa salvar desabilitado enquanto o nome não muda", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    expect(button("Salvar nome").disabled).toBe(true)
+  })
+
+  it("salva o nome aparado e limpa com null ao apagar", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "  Ana Souza  ")
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenCalledWith("Ana Souza")
+
+    await setInputValue(nameInput(), "   ")
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenLastCalledWith(null)
+  })
+
+  it("cancelar restaura o nome armazenado", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "Ana Souza")
+    expect(nameInput().value).toBe("Ana Souza")
+    await act(async () => button("Cancelar").click())
+    expect(nameInput().value).toBe("Maria da Silva")
+  })
+
+  it("mostra o erro do serviço ao salvar o nome", async () => {
+    callbacks.onUpdateDisplayName.mockResolvedValueOnce({
+      error: "Não foi possível concluir. Tente novamente.",
+    })
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "Ana Souza")
+    await act(async () => button("Salvar nome").click())
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Não foi possível concluir. Tente novamente.",
+    )
+  })
+
+  it("lista somente os próprios avisos, com título, RA e status", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({
+        id: "mine-1",
+        title: "Buraco na pista",
+        ra: "Asa Sul",
+        status: "andamento",
+      }),
+      sampleReport({
+        id: "theirs-1",
+        title: "Poste apagado",
+        ra: "Taguatinga",
+        isOwner: false,
+      }),
+    ])
+
+    expect(container.textContent).toContain("Buraco na pista")
+    expect(container.textContent).toContain("Asa Sul")
+    expect(container.textContent).toContain("Em andamento")
+    expect(container.textContent).not.toContain("Poste apagado")
+    expect(container.textContent).not.toContain("Taguatinga")
+  })
+
+  it("mostra o estado vazio quando não há avisos próprios na área", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({ id: "theirs-1", isOwner: false }),
+    ])
+
+    expect(container.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+  })
+
+  it("abrir um aviso próprio chama onSelectReport com o id", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({ id: "mine-1", title: "Buraco na pista" }),
+    ])
+
+    await act(async () => button("Buraco na pista").click())
+    expect(callbacks.onSelectReport).toHaveBeenCalledWith("mine-1")
+  })
+
+  it("mostra a gestão de bloqueios no perfil", async () => {
+    await renderPanel(panelUser())
+
+    expect(container.textContent).toContain("Autores bloqueados")
+    expect(button("Desbloquear autores")).toBeTruthy()
+  })
+
+  it("desbloquear autores chama onChanged", async () => {
+    await renderPanel(panelUser())
+
+    const confirm = container.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    )
+    if (!confirm) throw new Error("Confirmação de desbloqueio não encontrada")
+    await act(async () => confirm.click())
+    await act(async () => button("Desbloquear autores").click())
+
+    expect(mocks.clearBlocks).toHaveBeenCalledOnce()
+    expect(callbacks.onBlocksChanged).toHaveBeenCalledOnce()
+    expect(container.textContent).toContain("Os autores foram desbloqueados.")
   })
 })

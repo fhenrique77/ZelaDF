@@ -265,6 +265,23 @@ describe("carregamento de meus avisos", () => {
 })
 
 describe("perfil e meus avisos", () => {
+  it("não trata o resultado da conta anterior como avisos da conta atual", async () => {
+    await render()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    expect(profilePanel().textContent).toContain(reportA.title)
+    const next = deferred<ReportQueryResult>()
+    mocks.fetchReports.mockReturnValueOnce(next.promise)
+    mocks.auth.user = { id: "next-user" }
+    await render()
+    expect(profilePanel().textContent).not.toContain(reportA.title)
+    await act(async () => next.resolve({ ...response(), reports: [reportB] }))
+    expect(profilePanel().textContent).toContain(reportB.title)
+  })
+
   it("abre o painel de perfil pelo selo da conta e mostra o rótulo privado", async () => {
     await render()
     expect(
