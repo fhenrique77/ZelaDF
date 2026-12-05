@@ -29,6 +29,7 @@ function createGateway() {
     signUp: vi.fn().mockResolvedValue({ data: {}, error: null }),
     signInWithPassword: vi.fn().mockResolvedValue({ data: {}, error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
+    updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
   }
 }
 
@@ -187,6 +188,29 @@ describe("authService", () => {
     expect(gateway.signUp).toHaveBeenLastCalledWith({
       phone: "+5561999999999",
       password: "password",
+    })
+  })
+
+  it("atualiza o nome exibido via full_name e limpa com null quando vazio", async () => {
+    const gateway = createGateway()
+    const auth = createAuthService(gateway as never)
+
+    await auth.updateDisplayName("  Maria da Silva  ")
+    expect(gateway.updateUser).toHaveBeenCalledWith({
+      data: { full_name: "Maria da Silva" },
+    })
+
+    await auth.updateDisplayName("   ")
+    expect(gateway.updateUser).toHaveBeenLastCalledWith({
+      data: { full_name: null },
+    })
+  })
+
+  it("retorna erro previsível ao atualizar o nome sem Supabase configurado", async () => {
+    const auth = createAuthService(null)
+
+    await expect(auth.updateDisplayName("Maria da Silva")).resolves.toEqual({
+      error: "Supabase não configurado",
     })
   })
 

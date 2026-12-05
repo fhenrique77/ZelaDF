@@ -40,6 +40,7 @@ type AuthCtx = {
     phone: string,
     password: string,
   ) => Promise<{ error: string | null }>
+  updateDisplayName: (name: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
 
@@ -192,6 +193,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authService.signInWithPhone(phone, password)
   }
 
+  const updateDisplayName = async (name: string): Promise<{
+    error: string | null
+  }> => {
+    return authService.updateDisplayName(name)
+  }
+
   const signOut = async () => {
     if (user) await unregisterPushNotifications(user.id)
     await authService.signOut()
@@ -209,6 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyEmailOtp,
         signUpWithPhone,
         signInWithPhone,
+        updateDisplayName,
         signOut,
       }}
     >

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { logger } from "../lib/observability"
 import { otpRetrySeconds, startOtpCooldown } from "./otpCooldown"
 
-type AuthGateway = Pick<SupabaseClient["auth"], "signInWithOAuth" | "signInWithOtp" | "verifyOtp" | "signUp" | "signInWithPassword" | "signOut">
+type AuthGateway = Pick<SupabaseClient["auth"], "signInWithOAuth" | "signInWithOtp" | "verifyOtp" | "signUp" | "signInWithPassword" | "signOut" | "updateUser">
 
 export type AuthOperationResult = { error: string | null }
 
@@ -129,6 +129,18 @@ export function createAuthService(auth: AuthGateway | null) {
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const { error } = await auth.signInWithPassword({ phone, password })
+      return { error: translateAuthError(error?.message ?? null) }
+    },
+
+    async updateDisplayName(name: string): Promise<AuthOperationResult> {
+      if (!auth) return notConfigured()
+      // O nome é privado: vai somente para user_metadata (full_name), onde
+      // já alimenta o rótulo da conta. Limpar o nome grava null para o
+      // rótulo voltar ao fallback. Nada é exibido como autoria pública.
+      const fullName = name.trim() || null
+      const { error } = await auth.updateUser({
+        data: { full_name: fullName },
+      })
       return { error: translateAuthError(error?.message ?? null) }
     },
 
