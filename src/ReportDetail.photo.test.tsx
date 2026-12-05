@@ -60,14 +60,14 @@ let root: Root
 
 let revokedUrls: string[]
 
-async function render(photo: string, id = report.id) {
+async function render(photo: string, id = report.id, owner = false) {
   await act(async () =>
     root.render(
       <ReportDetail
         report={{ ...report, id, photo }}
         hasVoted={false}
         votePending={false}
-        isOwner={false}
+        isOwner={owner}
         onClose={vi.fn()}
         onVote={vi.fn()}
         onDelete={vi.fn()}
@@ -198,5 +198,32 @@ describe("managed report photos", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe(external)
 
     expect(mocks.download).not.toHaveBeenCalled()
+  })
+})
+
+describe("photo placeholder", () => {
+  it("labels a missing photo so it cannot be mistaken for a real photo", async () => {
+    await render("")
+
+    expect(container.querySelector("img")).toBeNull()
+    expect(container.textContent).toContain("Sem foto enviada")
+    expect(container.textContent).toContain(
+      "Este aviso não tem foto. A imagem acima é apenas ilustrativa da categoria.",
+    )
+  })
+
+  it("labels the edit-photo placeholder when there is no photo", async () => {
+    await render("", report.id, true)
+
+    const editButton = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Editar"),
+    )!
+    await act(async () => editButton.click())
+
+    const placeholder = container.querySelector(
+      '[aria-label="Sem foto enviada"]',
+    )
+    expect(placeholder).not.toBeNull()
+    expect(placeholder?.textContent).toBe("🕳️")
   })
 })

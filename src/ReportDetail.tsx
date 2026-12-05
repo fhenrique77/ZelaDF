@@ -283,11 +283,22 @@ export function ReportDetail({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-concrete text-5xl">
-              {c.emoji}
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-concrete px-4 text-center">
+              <span className="text-5xl" aria-hidden="true">
+                {c.emoji}
+              </span>
+              <p className="font-display text-sm font-semibold text-ink">
+                Sem foto enviada
+              </p>
             </div>
           )}
         </div>
+        {!photoSrc && (
+          <p className="border-b border-line bg-concrete px-4 py-2 text-xs text-ink/80">
+            Este aviso não tem foto. A imagem acima é apenas ilustrativa da
+            categoria.
+          </p>
+        )}
         <button
           onClick={onClose}
           className="absolute right-2 top-2 grid h-8 w-8 place-items-center bg-paper/90 text-ink transition-colors hover:bg-ink hover:text-paper"
@@ -371,7 +382,11 @@ export function ReportDetail({
                     className="h-10 w-10 bg-concrete object-cover"
                   />
                 ) : (
-                  <span className="grid h-10 w-10 place-items-center bg-concrete text-lg">
+                  <span
+                    role="img"
+                    aria-label="Sem foto enviada"
+                    className="grid h-10 w-10 place-items-center bg-concrete text-lg"
+                  >
                     {c.emoji}
                   </span>
                 )}
