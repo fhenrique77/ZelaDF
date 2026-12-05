@@ -33,6 +33,7 @@ let container: HTMLDivElement
 let root: Root
 const callbacks = {
   onShowMyReports: vi.fn(),
+  onUpdateDisplayName: vi.fn(),
   onSignOut: vi.fn(),
   onClose: vi.fn(),
 }
@@ -40,6 +41,7 @@ const callbacks = {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   mocks.fetch.mockResolvedValue(null)
+  callbacks.onUpdateDisplayName.mockResolvedValue({ error: null })
   container = document.createElement("div")
   document.body.append(container)
   root = createRoot(container)
@@ -63,11 +65,31 @@ async function renderPanel(
         displayName="Maria da Silva"
         showMyReports={showMyReports}
         onShowMyReports={callbacks.onShowMyReports}
+        onUpdateDisplayName={callbacks.onUpdateDisplayName}
         onSignOut={callbacks.onSignOut}
         onClose={callbacks.onClose}
       />,
     ),
   )
+}
+
+function nameInput(): HTMLInputElement {
+  const result = container.querySelector<HTMLInputElement>(
+    'input[aria-label="Nome"]',
+  )
+  if (!result) throw new Error("Campo de nome não encontrado")
+  return result
+}
+
+async function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  )!.set!
+  await act(async () => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
 }
 
 function button(text: string): HTMLButtonElement {
@@ -128,5 +150,61 @@ describe("ProfilePanel", () => {
     await renderPanel(panelUser(), true)
 
     expect(button("Meus avisos").getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("inicia o campo de nome com o nome armazenado, não com o rótulo exibido", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    expect(nameInput().value).toBe("Maria da Silva")
+  })
+
+  it("deixa salvar desabilitado enquanto o nome não muda", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    expect(button("Salvar nome").disabled).toBe(true)
+  })
+
+  it("salva o nome aparado e limpa com null ao apagar", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "  Ana Souza  ")
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenCalledWith("Ana Souza")
+
+    await setInputValue(nameInput(), "   ")
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenLastCalledWith(null)
+  })
+
+  it("cancelar restaura o nome armazenado", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "Ana Souza")
+    expect(nameInput().value).toBe("Ana Souza")
+    await act(async () => button("Cancelar").click())
+    expect(nameInput().value).toBe("Maria da Silva")
+  })
+
+  it("mostra o erro do serviço ao salvar o nome", async () => {
+    callbacks.onUpdateDisplayName.mockResolvedValueOnce({
+      error: "Não foi possível concluir. Tente novamente.",
+    })
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "Ana Souza")
+    await act(async () => button("Salvar nome").click())
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Não foi possível concluir. Tente novamente.",
+    )
   })
 })

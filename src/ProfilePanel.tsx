@@ -1,3 +1,4 @@
+import { useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { accountTypeLabel } from "./lib/privacy"
 
@@ -11,6 +12,7 @@ export function ProfilePanel({
   displayName,
   showMyReports,
   onShowMyReports,
+  onUpdateDisplayName,
   onSignOut,
   onClose,
 }: {
@@ -18,11 +20,33 @@ export function ProfilePanel({
   displayName: string
   showMyReports: boolean
   onShowMyReports: () => void
+  onUpdateDisplayName: (
+    name: string | null,
+  ) => Promise<{ error: string | null }>
   onSignOut: () => void
   onClose: () => void
 }) {
   const accountType = accountTypeLabel(user)
   const initial = displayName.charAt(0).toUpperCase()
+  // O nome editável é o armazenado em user_metadata.full_name — nunca o
+  // displayName, que pode ser um fallback ("Conta por celular", e-mail).
+  const storedName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name
+      : ""
+  const [name, setName] = useState(storedName)
+  const [savingName, setSavingName] = useState(false)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const nameUnchanged = name.trim() === storedName.trim()
+
+  const saveName = async () => {
+    if (nameUnchanged || savingName) return
+    setSavingName(true)
+    setNameError(null)
+    const { error } = await onUpdateDisplayName(name.trim() || null)
+    setSavingName(false)
+    if (error) setNameError(error)
+  }
 
   return (
     <div
@@ -62,6 +86,53 @@ export function ProfilePanel({
                 </p>
               )}
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="profile-name"
+              className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash"
+            >
+              Nome
+            </label>
+            <input
+              id="profile-name"
+              aria-label="Nome"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={savingName}
+              className="w-full border border-line bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50"
+            />
+            <p className="mt-1.5 text-xs leading-relaxed text-ash">
+              Seu nome é privado e só aparece para você. Os avisos continuam
+              assinados como “Cidadão”.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => void saveName()}
+                disabled={nameUnchanged || savingName}
+                className="border border-cerrado bg-cerrado px-3 py-2 font-display text-sm font-semibold text-paper transition-colors disabled:opacity-50"
+              >
+                {savingName ? "Salvando…" : "Salvar nome"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setName(storedName)
+                  setNameError(null)
+                }}
+                disabled={name === storedName || savingName}
+                className="border border-line px-3 py-2 font-display text-sm font-semibold text-ink transition-colors hover:border-cerrado hover:text-cerrado disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            </div>
+            {nameError && (
+              <p role="alert" className="mt-2 text-sm text-terracota">
+                {nameError}
+              </p>
+            )}
           </div>
 
           <div>

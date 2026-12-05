@@ -130,7 +130,7 @@ function MapViewportObserver({
 }
 
 export default function App() {
-  const { user, loading: authLoading, signOut } = useAuth()
+  const { user, loading: authLoading, signOut, updateDisplayName } = useAuth()
 
   const [reports, setReports] = useState<Report[]>([])
   const [queryBounds, setQueryBounds] = useState<ReportBounds | null>(null)
@@ -953,6 +953,7 @@ export default function App() {
             setShowMyReports(true)
             setShowProfile(false)
           }}
+          onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
             void signOut()
             setShowProfile(false)
