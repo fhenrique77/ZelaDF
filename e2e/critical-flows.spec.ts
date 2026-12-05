@@ -484,6 +484,9 @@ test("páginas públicas abrem o pedido sem exigir Android e login fica acessív
     .getByRole("link", { name: "Abrir solicitação de exclusão", exact: true })
     .click()
   const dialog = page.getByRole("dialog", { name: "Excluir conta e dados" })
+  await expect(dialog).toBeVisible()
+  await page.goto("/")
+  await expect(dialog).toBeVisible()
   await dialog
     .getByRole("button", { name: "Entrar para solicitar exclusão" })
     .click()

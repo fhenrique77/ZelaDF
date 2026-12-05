@@ -93,11 +93,6 @@ describe("ProfilePanel", () => {
     expect(container.textContent).toContain("Maria da Silva")
     expect(container.textContent).toContain("Conta por celular")
     expect(button("Meus avisos")).toBeTruthy()
-    expect(
-      container.querySelector(
-        'button[aria-label="Solicitar exclusão da conta"]',
-      ),
-    ).toBeTruthy()
     expect(button("Sair")).toBeTruthy()
   })
 

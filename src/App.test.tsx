@@ -282,10 +282,10 @@ describe("perfil e meus avisos", () => {
     expect(profilePanel().textContent).toContain("Conta de teste")
     expect(profilePanel().textContent).toContain("Meus avisos")
     expect(
-      profilePanel().querySelector(
+      container.querySelectorAll(
         'button[aria-label="Solicitar exclusão da conta"]',
       ),
-    ).toBeTruthy()
+    ).toHaveLength(1)
     expect(profilePanelButton("Sair")).toBeTruthy()
 
     await click(

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PRIVACY_POLICY_URL } from "../lib/privacy"
 import { useAuth } from "./AuthProvider"
 import { otpRetrySeconds } from "./otpCooldown"
@@ -20,6 +20,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("email")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   // E-mail OTP state
   const [email, setEmail] = useState("")
@@ -38,6 +39,25 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (googleOAuthError) setError(googleOAuthError)
   }, [googleOAuthError])
+
+  useEffect(() => {
+    const opener = document.activeElement
+    dialogRef.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        if (!loading) onClose()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [loading, onClose])
 
   useEffect(() => {
     if (user) onClose()
@@ -148,13 +168,18 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        tabIndex={-1}
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
         className="animate-drop w-full max-w-sm border border-line bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <div>
-            <h2 className="font-display text-lg font-bold">Entrar no ZelaDF</h2>
+            <h2 id="auth-modal-title" className="font-display text-lg font-bold">Entrar no ZelaDF</h2>
             <p className="font-mono text-[10px] uppercase tracking-wider text-ash">
               Identifique-se para contribuir
             </p>
@@ -400,7 +425,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
             </>
           )}
 
-          <p className="border-t border-line pt-3 text-center text-[11px] leading-relaxed text-ash">
+          <p className="border-t border-line pt-3 text-center text-xs leading-relaxed text-ink/80">
             Seus dados de conta são usados para autenticação e não são exibidos
             como autoria pública. Consulte a{" "}
             <a

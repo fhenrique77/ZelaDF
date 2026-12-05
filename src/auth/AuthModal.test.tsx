@@ -74,6 +74,64 @@ describe("native Google callback", () => {
   })
 })
 
+describe("acessibilidade do modal", () => {
+  async function renderModal(onClose = vi.fn()) {
+    await act(async () => root.render(<AuthModal onClose={onClose} />))
+    return onClose
+  }
+
+  function pressEscape() {
+    return act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    })
+  }
+
+  it("expõe o diálogo com role, aria-modal e título rotulado", async () => {
+    const onClose = await renderModal()
+    const dialog = container.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute("aria-modal")).toBe("true")
+    const titleId = dialog.getAttribute("aria-labelledby")!
+    const title = container.querySelector(`#${titleId}`)!
+    expect(title.textContent).toBe("Entrar no ZelaDF")
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it("fecha com Escape", async () => {
+    const onClose = await renderModal()
+    await pressEscape()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it("não fecha com Escape enquanto um envio está carregando", async () => {
+    mocks.signInWithGoogle.mockReturnValueOnce(new Promise(() => {}))
+    const onClose = await renderModal()
+    await act(async () => button("Google").click())
+    const googleButton = button("Continuar com Google")
+    await act(async () => googleButton.click())
+    expect(googleButton.disabled).toBe(true)
+    await pressEscape()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it("dá ao botão do Google um nome acessível claro", async () => {
+    await renderModal()
+    await act(async () => button("Google").click())
+    const googleButton = button("Continuar com Google")
+    expect(googleButton.textContent).toContain("Continuar com Google")
+    expect(googleButton.getAttribute("aria-label")).toBeNull()
+  })
+
+  it("usa texto de consentimento com contraste maior", async () => {
+    await renderModal()
+    const consent = [...container.querySelectorAll("p")].find((element) =>
+      element.textContent?.includes("Seus dados de conta são usados"),
+    )!
+    expect(consent.className).toContain("text-xs")
+    expect(consent.className).toContain("text-ink/80")
+    expect(consent.className).not.toContain("text-ash")
+  })
+})
+
 describe("cadastro por celular com nome opcional", () => {
   const setInput = async (input: HTMLInputElement, value: string) => {
     await act(async () => {

@@ -639,9 +639,8 @@ export default function App() {
             <span className="hidden sm:inline">Privacidade</span>
           </a>
 
-          {/* Auth area */}
           <AccountDeletionEntry
-            key={user?.id ?? "visitor"}
+            authenticatedTriggerOnly
             onContentChanged={() => setReloadRevision((value) => value + 1)}
           />
           {user ? (
@@ -959,7 +958,6 @@ export default function App() {
             setShowProfile(false)
           }}
           onClose={() => setShowProfile(false)}
-          onContentChanged={() => setReloadRevision((value) => value + 1)}
         />
       )}
 

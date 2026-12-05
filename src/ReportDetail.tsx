@@ -104,7 +104,10 @@ export function ReportDetail({
   const [editTitle, setEditTitle] = useState(report.title)
   const [editDesc, setEditDesc] = useState(report.description)
   const [editCat, setEditCat] = useState<CategoryId>(report.category)
-  const [displayPhoto, setDisplayPhoto] = useState<{ url: string; src: string | null }>({ url: "", src: null })
+  const [displayPhoto, setDisplayPhoto] = useState<{
+    key: string
+    src: string | null
+  }>({ key: "", src: null })
   const [editPhotoFile, setEditPhotoFile] = useState<File | null>(null)
   const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -127,6 +130,7 @@ export function ReportDetail({
     [],
   )
 
+  const photoKey = JSON.stringify([report.id, report.photo])
   useEffect(() => {
     const photoUrl = report.photo || ""
     const managed = photoUrl.includes("/storage/v1/object/public/report-photos/") ||
@@ -135,29 +139,39 @@ export function ReportDetail({
     if (!managed) {
       const demo = trustedDemoPhoto(report.id, photoUrl)
       const localPreview = /^local-\d+$/.test(report.id) && photoUrl.startsWith("blob:")
-      setDisplayPhoto({ url: photoUrl, src: demo || localPreview ? photoUrl : null })
+      setDisplayPhoto({ key: photoKey, src: demo || localPreview ? photoUrl : null })
       return
     }
     if (!path || !supabase) {
-      setDisplayPhoto({ url: photoUrl, src: null })
+      setDisplayPhoto({ key: photoKey, src: null })
       return
     }
     let active = true
     let objectUrl: string | null = null
     void supabase.storage.from("report-photos").download(path).then(({ data, error }) => {
-      if (!active || error || !data) return
+      if (!active) return
+      if (error || !data) {
+        setDisplayPhoto({ key: photoKey, src: null })
+        return
+      }
       objectUrl = URL.createObjectURL(data)
-      setDisplayPhoto({ url: photoUrl, src: objectUrl })
+      setDisplayPhoto({ key: photoKey, src: objectUrl })
     }).catch(() => {
       // Fail closed: never fall back to a saved public URL.
+      if (active) setDisplayPhoto({ key: photoKey, src: null })
     })
     return () => {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [report.id, report.photo])
+  }, [report.id, report.photo, photoKey])
 
-  const photoSrc = displayPhoto.url === report.photo ? displayPhoto.src : null
+  const photoSrc = displayPhoto.key === photoKey ? displayPhoto.src : null
+  const photoPlaceholder = !report.photo
+    ? "Sem foto enviada"
+    : displayPhoto.key === photoKey
+      ? "Foto indisponível"
+      : "Carregando foto…"
 
   useEffect(() => {
     setNextStatus(allowedStatusTransitions(report.status)[0] ?? report.status)
@@ -283,11 +297,22 @@ export function ReportDetail({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-concrete text-5xl">
-              {c.emoji}
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-concrete px-4 text-center">
+              <span className="text-5xl" aria-hidden="true">
+                {c.emoji}
+              </span>
+              <p className="font-display text-sm font-semibold text-ink">
+                {photoPlaceholder}
+              </p>
             </div>
           )}
         </div>
+        {!report.photo && (
+          <p className="border-b border-line bg-concrete px-4 py-2 text-xs text-ink/80">
+            Este aviso não tem foto. A imagem acima é apenas ilustrativa da
+            categoria.
+          </p>
+        )}
         <button
           onClick={onClose}
           className="absolute right-2 top-2 grid h-8 w-8 place-items-center bg-paper/90 text-ink transition-colors hover:bg-ink hover:text-paper"
@@ -371,7 +396,11 @@ export function ReportDetail({
                     className="h-10 w-10 bg-concrete object-cover"
                   />
                 ) : (
-                  <span className="grid h-10 w-10 place-items-center bg-concrete text-lg">
+                  <span
+                    role="img"
+                    aria-label={photoPlaceholder}
+                    className="grid h-10 w-10 place-items-center bg-concrete text-lg"
+                  >
                     {c.emoji}
                   </span>
                 )}

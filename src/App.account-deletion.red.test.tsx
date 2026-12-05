@@ -261,9 +261,43 @@ describe("account deletion mounted through the real App", () => {
 
     expect(mocks.signOut).toHaveBeenCalledOnce()
 
-    expect(container.textContent).toContain("Entre na conta")
-
+    // The deletion entry lives only in the logged-in header, so logging out
+    // unmounts the dialog and hides the previous account's protocol.
     expect(container.textContent).not.toContain(receiptA.id)
+
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (element) =>
+          element.getAttribute("aria-label") === "Solicitar exclusão da conta",
+      ),
+    ).toBe(false)
+
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (element) => element.textContent?.trim() === "Entrar",
+      ),
+    ).toBe(true)
+  })
+
+  it("shows only Entrar in the visitor header, without the deletion entry", async () => {
+    mocks.auth.user = null
+
+    await renderApp()
+
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (element) =>
+          element.getAttribute("aria-label") === "Solicitar exclusão da conta",
+      ),
+    ).toBe(false)
+
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (element) => element.textContent?.trim() === "Entrar",
+      ),
+    ).toBe(true)
+
+    expect(container.textContent).not.toContain("Entre na conta")
   })
 
   it("loads the next account's request after switching accounts in the real App", async () => {

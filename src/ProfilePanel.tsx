@@ -1,13 +1,10 @@
 import type { User } from "@supabase/supabase-js"
-import { AccountDeletionEntry } from "./AccountDeletion"
 import { accountTypeLabel } from "./lib/privacy"
 
 /**
  * Perfil da conta autenticada. Mostra somente o rótulo privado da conta
  * (nunca exibido como autoria pública — avisos continuam assinados como
- * "Cidadão") e atalhos para os próprios avisos, a exclusão da conta e a
- * saída. A lista de avisos usa o filtro existente de "Meus avisos"; nenhum
- * caminho novo de consulta é criado aqui.
+ * "Cidadão") e atalhos para os próprios avisos e a saída.
  */
 export function ProfilePanel({
   user,
@@ -16,7 +13,6 @@ export function ProfilePanel({
   onShowMyReports,
   onSignOut,
   onClose,
-  onContentChanged,
 }: {
   user: User
   displayName: string
@@ -24,7 +20,6 @@ export function ProfilePanel({
   onShowMyReports: () => void
   onSignOut: () => void
   onClose: () => void
-  onContentChanged?: () => void
 }) {
   const accountType = accountTypeLabel(user)
   const initial = displayName.charAt(0).toUpperCase()
@@ -88,21 +83,6 @@ export function ProfilePanel({
             <p className="mt-1.5 text-xs leading-relaxed text-ash">
               Mostra somente os seus avisos nesta área do mapa.
             </p>
-          </div>
-
-          <div className="border-t border-line pt-4">
-            <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
-              Conta
-            </p>
-            <p className="text-xs leading-relaxed text-ash">
-              Solicitar a exclusão da conta e dos dados associados.
-            </p>
-            <div className="mt-1">
-              <AccountDeletionEntry
-                key={user.id}
-                onContentChanged={onContentChanged}
-              />
-            </div>
           </div>
 
           <button
