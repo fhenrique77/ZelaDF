@@ -632,3 +632,25 @@ describe("histórico do aviso selecionado", () => {
     expect(detail().textContent).not.toContain(historyEntry(reportA.id).reason)
   })
 })
+
+describe("atualizar avisos como visitante", () => {
+  it("mantém o botão de atualizar habilitado durante uma consulta em andamento", async () => {
+    mocks.auth.user = null
+    await render()
+    const refreshButton = () =>
+      container.querySelector<HTMLButtonElement>('[title="Atualizar avisos"]')!
+    expect(refreshButton().disabled).toBe(false)
+
+    const pending = deferred<ReportQueryResult>()
+    mocks.fetchReports.mockReturnValueOnce(pending.promise)
+    await click(button("resolvido", container.querySelector("aside")!))
+    // Consulta em andamento: a atualização manual continua disponível.
+    expect(refreshButton().disabled).toBe(false)
+
+    const callsBefore = mocks.fetchReports.mock.calls.length
+    await click(refreshButton())
+    expect(mocks.fetchReports.mock.calls.length).toBeGreaterThan(callsBefore)
+    await act(async () => pending.resolve(response()))
+    expect(refreshButton().disabled).toBe(false)
+  })
+})
