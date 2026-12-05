@@ -632,3 +632,63 @@ describe("histórico do aviso selecionado", () => {
     expect(detail().textContent).not.toContain(historyEntry(reportA.id).reason)
   })
 })
+
+function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value",
+  )!.set!
+  setter.call(input, value)
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+}
+
+describe("marcar local por coordenadas", () => {
+  async function openCoordsForm() {
+    await render()
+    await click(button("Novo aviso"))
+    await click(button("Digitar coordenadas"))
+    return {
+      lat: container.querySelector<HTMLInputElement>(
+        'input[placeholder="Ex.: -15.7939"]',
+      )!,
+      lng: container.querySelector<HTMLInputElement>(
+        'input[placeholder="Ex.: -47.8828"]',
+      )!,
+    }
+  }
+
+  it("usa coordenadas digitadas para abrir o formulário sem tocar no mapa", async () => {
+    const { lat, lng } = await openCoordsForm()
+    await act(async () => {
+      setInputValue(lat, "-15.7939")
+      setInputValue(lng, "-47.8828")
+    })
+    await click(button("Usar estas coordenadas"))
+
+    expect(container.textContent).toContain("Novo aviso")
+    expect(container.textContent).toContain("-15.7939, -47.8828")
+  })
+
+  it("aceita vírgula como separador decimal", async () => {
+    const { lat, lng } = await openCoordsForm()
+    await act(async () => {
+      setInputValue(lat, "-15,7939")
+      setInputValue(lng, "-47,8828")
+    })
+    await click(button("Usar estas coordenadas"))
+
+    expect(container.textContent).toContain("-15.7939, -47.8828")
+  })
+
+  it("rejeita coordenadas fora do intervalo sem abrir o formulário", async () => {
+    const { lat, lng } = await openCoordsForm()
+    await act(async () => {
+      setInputValue(lat, "200")
+      setInputValue(lng, "-47.8828")
+    })
+    await click(button("Usar estas coordenadas"))
+
+    expect(container.textContent).toContain("A latitude informada é inválida.")
+    expect(container.textContent).not.toContain("Publicar aviso")
+  })
+})
