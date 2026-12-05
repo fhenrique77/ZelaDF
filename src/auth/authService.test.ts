@@ -172,6 +172,24 @@ describe("authService", () => {
     expect(gateway.signOut).toHaveBeenCalledOnce()
   })
 
+  it("envia o nome como full_name no cadastro por telefone e mantém a chamada antiga sem nome", async () => {
+    const gateway = createGateway()
+    const auth = createAuthService(gateway as never)
+
+    await auth.signUpWithPhone("+5561999999999", "password", "Maria da Silva")
+    expect(gateway.signUp).toHaveBeenCalledWith({
+      phone: "+5561999999999",
+      password: "password",
+      options: { data: { full_name: "Maria da Silva" } },
+    })
+
+    await auth.signUpWithPhone("+5561999999999", "password", "   ")
+    expect(gateway.signUp).toHaveBeenLastCalledWith({
+      phone: "+5561999999999",
+      password: "password",
+    })
+  })
+
   it("normaliza mensagens de erro do provedor", async () => {
     const gateway = createGateway()
     gateway.signInWithOtp.mockResolvedValue({

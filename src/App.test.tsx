@@ -139,6 +139,23 @@ async function click(element: HTMLElement) {
   await act(async () => element.click())
 }
 
+function profilePanel(): Element {
+  const element = container.querySelector(
+    '[role="dialog"][aria-label="Perfil e meus avisos"]',
+  )
+  if (!element) throw new Error("Painel de perfil não encontrado")
+  return element
+}
+
+function profilePanelButton(text: string): HTMLButtonElement {
+  const result = [...profilePanel().querySelectorAll("button")].find(
+    (element) =>
+      element.textContent?.toLowerCase().includes(text.toLowerCase()),
+  )
+  if (!result) throw new Error(`Botão não encontrado no perfil: ${text}`)
+  return result
+}
+
 async function selectReport(report: Report, mobile = false) {
   if (mobile) {
     await click(button("▤ Avisos"))
@@ -244,6 +261,80 @@ describe("carregamento de meus avisos", () => {
       expect.objectContaining({ onlyMine: true }),
     )
     expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+})
+
+describe("perfil e meus avisos", () => {
+  it("abre o painel de perfil pelo selo da conta e mostra o rótulo privado", async () => {
+    await render()
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
+
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+
+    expect(profilePanel().textContent).toContain("Conta de teste")
+    expect(profilePanel().textContent).toContain("Meus avisos (2)")
+    expect(
+      profilePanel().querySelector(
+        'button[aria-label="Solicitar exclusão da conta"]',
+      ),
+    ).toBeTruthy()
+    expect(profilePanelButton("Sair")).toBeTruthy()
+
+    await click(
+      profilePanel().querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar perfil"]',
+      )!,
+    )
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
+  })
+
+  it("o botão Meus avisos do perfil ativa o filtro e fecha o painel", async () => {
+    await render()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    await click(profilePanelButton("Meus avisos"))
+
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: true }),
+    )
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
+  })
+
+  it("o alternador Meus avisos da barra lateral usa o mesmo filtro", async () => {
+    await render()
+    const sidebar = container.querySelector("aside")!
+    const toggle = button("Meus avisos", sidebar)
+
+    await click(toggle)
+    expect(toggle.getAttribute("aria-pressed")).toBe("true")
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: true }),
+    )
+
+    await click(toggle)
+    expect(toggle.getAttribute("aria-pressed")).toBe("false")
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: false }),
+    )
   })
 })
 

@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   signInWithGoogle: vi.fn(),
+  signUpWithPhone: vi.fn(),
+  signInWithPhone: vi.fn(),
   googleOAuthError: null as string | null,
   user: null as { id: string } | null,
 }))
@@ -69,5 +71,57 @@ describe("native Google callback", () => {
     mocks.user = { id: "signed-in-user" }
     await act(async () => root.render(<AuthModal onClose={onClose} />))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe("cadastro por celular com nome opcional", () => {
+  const setInput = async (input: HTMLInputElement, value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  }
+
+  it("mostra o nome só no cadastro e o envia; sem nome, omite o campo", async () => {
+    mocks.signUpWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    expect(container.textContent).not.toContain("Nome (opcional)")
+
+    await act(async () => button("Não tem conta? Criar agora").click())
+    expect(container.textContent).toContain("Nome (opcional)")
+
+    await setInput(
+      container.querySelector('input[type="tel"]')!,
+      "61999999999",
+    )
+    await setInput(
+      container.querySelector('input[type="password"]')!,
+      "senha123",
+    )
+    await setInput(
+      container.querySelector('input[placeholder="Seu nome"]')!,
+      "Maria da Silva",
+    )
+    await act(async () => button("Criar conta").click())
+    expect(mocks.signUpWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+      "Maria da Silva",
+    )
+
+    await setInput(
+      container.querySelector('input[placeholder="Seu nome"]')!,
+      "",
+    )
+    await act(async () => button("Criar conta").click())
+    expect(mocks.signUpWithPhone).toHaveBeenLastCalledWith(
+      "+5561999999999",
+      "senha123",
+      undefined,
+    )
   })
 })
