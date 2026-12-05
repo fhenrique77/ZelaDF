@@ -247,6 +247,7 @@ export function NewReportForm({
                   <button
                     key={cat.id}
                     type="button"
+                    aria-pressed={on}
                     onClick={() => setCategory(cat.id)}
                     style={
                       on
