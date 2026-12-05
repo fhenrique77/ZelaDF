@@ -21,3 +21,14 @@ export function accountDisplayName(user: User | null): string {
   if (user.phone) return "Conta por celular"
   return PUBLIC_AUTHOR_NAME
 }
+
+/** Tipo da conta, exibido somente para o próprio usuário no perfil. */
+export function accountTypeLabel(user: User | null): string | null {
+  if (!user) return null
+
+  const provider = user.app_metadata?.provider
+  if (provider === "google") return "Conta Google"
+  if (provider === "phone" || user.phone) return "Conta por celular"
+  if (provider === "email" || user.email) return "Conta por e-mail"
+  return null
+}
