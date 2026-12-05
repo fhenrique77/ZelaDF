@@ -14,6 +14,10 @@ import { NewReportForm } from "./NewReportForm"
 import { reverseGeocode } from "./lib/geocoding"
 
 vi.mock("./lib/geocoding", () => ({ reverseGeocode: vi.fn() }))
+vi.mock("./lib/communitySafety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./lib/communitySafety")>()),
+  acceptCommunityTerms: vi.fn().mockResolvedValue(undefined),
+}))
 
 const mockReverseGeocode = vi.mocked(reverseGeocode)
 
