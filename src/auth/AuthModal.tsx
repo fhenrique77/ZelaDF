@@ -6,6 +6,9 @@ import { otpRetrySeconds } from "./otpCooldown"
 type Tab = "google" | "email" | "phone"
 type PhoneMode = "login" | "signup"
 
+const EMAIL_CODE_MIN_LENGTH = 6
+const EMAIL_CODE_MAX_LENGTH = 10
+
 export function AuthModal({ onClose }: { onClose: () => void }) {
   const {
     user,
@@ -107,7 +110,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   }
 
   const handleVerifyOtp = async () => {
-    if (loading || otpCode.trim().length !== 6) return
+    if (loading || otpCode.length < EMAIL_CODE_MIN_LENGTH) return
     setLoading(true)
     clearError()
     try {
@@ -261,7 +264,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
           {tab === "email" && !otpSent && (
             <>
               <p className="text-center text-sm text-ash">
-                Enviaremos um código de 6 dígitos para seu e-mail.
+                Enviaremos um código de verificação para seu e-mail.
               </p>
               <label className="block">
                 <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
@@ -298,17 +301,19 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               </p>
               <label className="block">
                 <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
-                  Código de 6 dígitos
+                  Código de verificação
                 </span>
                 <input
                   type="text"
                   inputMode="numeric"
-                  maxLength={6}
+                  maxLength={EMAIL_CODE_MAX_LENGTH}
                   value={otpCode}
                   onChange={(e) =>
-                    setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    setOtpCode(
+                      e.target.value.replace(/\D/g, "").slice(0, EMAIL_CODE_MAX_LENGTH),
+                    )
                   }
-                  placeholder="000000"
+                  autoComplete="one-time-code"
                   className={`${inputCls} text-center font-mono text-lg tracking-[0.3em]`}
                   onKeyDown={(e) => e.key === "Enter" && handleVerifyOtp()}
                   autoFocus
@@ -316,7 +321,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               </label>
               <button
                 onClick={handleVerifyOtp}
-                disabled={loading || otpCode.length < 6}
+                disabled={loading || otpCode.length < EMAIL_CODE_MIN_LENGTH}
                 className="w-full bg-cerrado py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {loading ? spinner : "Verificar"}
