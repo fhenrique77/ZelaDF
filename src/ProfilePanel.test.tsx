@@ -18,6 +18,26 @@ vi.mock("./lib/accountDeletion", () => ({
 }))
 
 import { ProfilePanel } from "./ProfilePanel"
+import type { Report } from "./data"
+
+function sampleReport(overrides: Partial<Report> = {}): Report {
+  return {
+    id: "report-1",
+    category: "buraco",
+    title: "Buraco na pista",
+    description: "",
+    ra: "Asa Sul",
+    address: "",
+    lat: -15.79,
+    lng: -47.88,
+    photo: "",
+    status: "aberto",
+    createdAt: "2026-12-05T00:00:00Z",
+    confirmations: 0,
+    isOwner: true,
+    ...overrides,
+  }
+}
 
 function panelUser(overrides: Partial<User> = {}): User {
   return {
@@ -33,6 +53,7 @@ let container: HTMLDivElement
 let root: Root
 const callbacks = {
   onShowMyReports: vi.fn(),
+  onSelectReport: vi.fn(),
   onUpdateDisplayName: vi.fn(),
   onSignOut: vi.fn(),
   onClose: vi.fn(),
@@ -57,6 +78,7 @@ afterEach(async () => {
 async function renderPanel(
   user: User,
   showMyReports = false,
+  reports: Report[] = [],
 ) {
   await act(async () =>
     root.render(
@@ -64,7 +86,9 @@ async function renderPanel(
         user={user}
         displayName="Maria da Silva"
         showMyReports={showMyReports}
+        reports={reports}
         onShowMyReports={callbacks.onShowMyReports}
+        onSelectReport={callbacks.onSelectReport}
         onUpdateDisplayName={callbacks.onUpdateDisplayName}
         onSignOut={callbacks.onSignOut}
         onClose={callbacks.onClose}
@@ -206,5 +230,47 @@ describe("ProfilePanel", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "Não foi possível concluir. Tente novamente.",
     )
+  })
+
+  it("lista somente os próprios avisos, com título, RA e status", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({
+        id: "mine-1",
+        title: "Buraco na pista",
+        ra: "Asa Sul",
+        status: "andamento",
+      }),
+      sampleReport({
+        id: "theirs-1",
+        title: "Poste apagado",
+        ra: "Taguatinga",
+        isOwner: false,
+      }),
+    ])
+
+    expect(container.textContent).toContain("Buraco na pista")
+    expect(container.textContent).toContain("Asa Sul")
+    expect(container.textContent).toContain("Em andamento")
+    expect(container.textContent).not.toContain("Poste apagado")
+    expect(container.textContent).not.toContain("Taguatinga")
+  })
+
+  it("mostra o estado vazio quando não há avisos próprios na área", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({ id: "theirs-1", isOwner: false }),
+    ])
+
+    expect(container.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+  })
+
+  it("abrir um aviso próprio chama onSelectReport com o id", async () => {
+    await renderPanel(panelUser(), false, [
+      sampleReport({ id: "mine-1", title: "Buraco na pista" }),
+    ])
+
+    await act(async () => button("Buraco na pista").click())
+    expect(callbacks.onSelectReport).toHaveBeenCalledWith("mine-1")
   })
 })

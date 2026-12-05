@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { User } from "@supabase/supabase-js"
+import { STATUS_LABEL, type Report } from "./data"
 import { accountTypeLabel } from "./lib/privacy"
 
 /**
@@ -11,7 +12,9 @@ export function ProfilePanel({
   user,
   displayName,
   showMyReports,
+  reports,
   onShowMyReports,
+  onSelectReport,
   onUpdateDisplayName,
   onSignOut,
   onClose,
@@ -19,7 +22,9 @@ export function ProfilePanel({
   user: User
   displayName: string
   showMyReports: boolean
+  reports: Report[]
   onShowMyReports: () => void
+  onSelectReport: (id: string) => void
   onUpdateDisplayName: (
     name: string | null,
   ) => Promise<{ error: string | null }>
@@ -38,6 +43,9 @@ export function ProfilePanel({
   const [savingName, setSavingName] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const nameUnchanged = name.trim() === storedName.trim()
+  // Somente os avisos da própria conta, limitados à área do mapa carregada
+  // (até 200 avisos); sem nova busca — usa os reports já carregados no App.
+  const myReports = reports.filter((report) => report.isOwner)
 
   const saveName = async () => {
     if (nameUnchanged || savingName) return
@@ -154,6 +162,30 @@ export function ProfilePanel({
             <p className="mt-1.5 text-xs leading-relaxed text-ash">
               Mostra somente os seus avisos nesta área do mapa.
             </p>
+            {myReports.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                {myReports.map((report) => (
+                  <li key={report.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectReport(report.id)}
+                      className="w-full border border-line px-3 py-2 text-left transition-colors hover:border-cerrado"
+                    >
+                      <span className="block font-display text-sm font-semibold text-ink">
+                        {report.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ash">
+                        {report.ra} · {STATUS_LABEL[report.status]}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1.5 text-xs leading-relaxed text-ash">
+                Você ainda não tem avisos nesta área do mapa.
+              </p>
+            )}
           </div>
 
           <button

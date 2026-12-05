@@ -949,9 +949,14 @@ export default function App() {
           user={user}
           displayName={userName}
           showMyReports={showMyReports}
+          reports={reports}
           onShowMyReports={() => {
             setShowMyReports(true)
             setShowProfile(false)
+          }}
+          onSelectReport={(id) => {
+            setShowProfile(false)
+            selectReport(id)
           }}
           onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
