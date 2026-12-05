@@ -24,6 +24,7 @@ export function ReportList({
   statusFilter,
   truncated,
   loadError,
+  loadedAt,
   onToggleCat,
   onStatus,
   onSelect,
@@ -38,6 +39,7 @@ export function ReportList({
   statusFilter: Status | 'todos'
   truncated: boolean
   loadError?: string | null
+  loadedAt?: Date | null
   onToggleCat: (id: CategoryId) => void
   onStatus: (s: Status | 'todos') => void
   onSelect: (id: string) => void
@@ -167,6 +169,16 @@ export function ReportList({
         ) : (
           reports.length === 0 && (
             <li className="px-5 py-10 text-center text-sm text-ash">
+              {loadedAt && (
+                <p role="status" className="mb-2 font-mono text-xs uppercase tracking-wider text-cerrado">
+                  Carregado às{' '}
+                  {loadedAt.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}{' '}
+                  — nenhum aviso nesta área.
+                </p>
+              )}
               <p>
                 Nenhum aviso com esses filtros. Seja o primeiro a reportar um
                 problema nesta área.
