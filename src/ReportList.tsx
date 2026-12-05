@@ -23,18 +23,24 @@ export function ReportList({
   activeCats,
   statusFilter,
   truncated,
+  loadError,
   onToggleCat,
   onStatus,
   onSelect,
+  onRetry,
+  onNewReport,
 }: {
   reports: Report[]
   selectedId: string | null
   activeCats: Set<CategoryId>
   statusFilter: Status | 'todos'
   truncated: boolean
+  loadError?: string | null
   onToggleCat: (id: CategoryId) => void
   onStatus: (s: Status | 'todos') => void
   onSelect: (id: string) => void
+  onRetry?: () => void
+  onNewReport?: () => void
 }) {
   return (
     <div className="flex min-h-0 flex-col">
@@ -124,10 +130,42 @@ export function ReportList({
             </li>
           )
         })}
-        {reports.length === 0 && (
-          <li className="px-5 py-10 text-center text-sm text-ash">
-            Nenhum aviso com esses filtros.
+        {loadError && reports.length === 0 ? (
+          <li role="alert" className="px-5 py-10 text-center">
+            <p className="text-sm font-semibold text-terracota">
+              Não foi possível carregar os avisos.
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-ash">
+              {loadError}
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-3 border border-line px-3 py-2 font-display text-sm font-semibold text-ink transition-colors hover:border-cerrado hover:text-cerrado"
+              >
+                Tentar novamente
+              </button>
+            )}
           </li>
+        ) : (
+          reports.length === 0 && (
+            <li className="px-5 py-10 text-center text-sm text-ash">
+              <p>
+                Nenhum aviso com esses filtros. Seja o primeiro a reportar um
+                problema nesta área.
+              </p>
+              {onNewReport && (
+                <button
+                  type="button"
+                  onClick={onNewReport}
+                  className="mt-3 bg-terracota px-3.5 py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado"
+                >
+                  Novo aviso
+                </button>
+              )}
+            </li>
+          )
         )}
       </ul>
 

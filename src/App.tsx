@@ -673,9 +673,12 @@ export default function App() {
             activeCats={activeCats}
             statusFilter={statusFilter}
             truncated={truncated}
+            loadError={loadError}
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
+            onRetry={handleRefresh}
+            onNewReport={startAdding}
           />
         </aside>
 
@@ -905,9 +908,12 @@ export default function App() {
               activeCats={activeCats}
               statusFilter={statusFilter}
               truncated={truncated}
+              loadError={loadError}
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}
+              onRetry={handleRefresh}
+              onNewReport={startAdding}
             />
           </div>
         </div>
