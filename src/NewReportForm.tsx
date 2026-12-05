@@ -50,6 +50,7 @@ export function NewReportForm({
   const fileRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const previewUrlRef = useRef<string | null>(null)
+  const locationEditRevision = useRef(0)
   const submissionRef = useRef<{ fingerprint: string; key: string } | null>(null)
 
   const c = CATEGORIES[category]
@@ -109,8 +110,10 @@ export function NewReportForm({
     setGeocoding(true)
     setError(null)
     setPendingSuggestion(null)
+    const requestRevision = locationEditRevision.current
     const result = await reverseGeocode(coords.lat, coords.lng)
     setGeocoding(false)
+    if (requestRevision !== locationEditRevision.current) return
     if (!result.ra && !result.address) {
       setError(
         "Não foi possível sugerir o endereço. Preencha os campos manualmente.",
@@ -297,6 +300,7 @@ export function NewReportForm({
                 <input
                   value={ra}
                   onChange={(e) => {
+                    locationEditRevision.current++
                     setRa(e.target.value)
                     setPendingSuggestion(null)
                   }}
@@ -317,6 +321,7 @@ export function NewReportForm({
                 <input
                   value={address}
                   onChange={(e) => {
+                    locationEditRevision.current++
                     setAddress(e.target.value)
                     setPendingSuggestion(null)
                   }}

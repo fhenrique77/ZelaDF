@@ -158,6 +158,19 @@ async function acceptConsent() {
 }
 
 describe("publish button and address suggestion", () => {
+  it("preserves manual edits made while the suggestion is pending", async () => {
+    let resolveSuggestion!: (result: { ra: string; address: string }) => void
+    mockReverseGeocode.mockReturnValueOnce(
+      new Promise((resolve) => { resolveSuggestion = resolve }),
+    )
+    const addressInput = inputByPlaceholder("SQS 510")
+    await act(async () => buttonByText("Sugerir endereço").click())
+    await act(async () => setInputValue(addressInput, "SQS 509"))
+    await act(async () => resolveSuggestion({ ra: "Asa Sul", address: "SHIGS 713" }))
+    expect(inputByPlaceholder("SQS 510").value).toBe("SQS 509")
+    expect(inputByPlaceholder("Asa Sul").value).toBe("")
+  })
+
   it("shows which fields are still missing under the publish button", async () => {
     expect(buttonByText("Publicar aviso").disabled).toBe(false)
     expect(container.textContent).toContain("Falta:")
