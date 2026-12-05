@@ -637,11 +637,14 @@ export default function App() {
             <span className="hidden sm:inline">Privacidade</span>
           </a>
 
-          {/* Auth area */}
-          <AccountDeletionEntry
-            key={user?.id ?? "visitor"}
-            onContentChanged={() => setReloadRevision((value) => value + 1)}
-          />
+          {/* Auth area: account deletion lives only in the logged-in area;
+              visitors see only "Entrar". */}
+          {user && (
+            <AccountDeletionEntry
+              key={user.id}
+              onContentChanged={() => setReloadRevision((value) => value + 1)}
+            />
+          )}
           {user ? (
             <UserBadge name={userName} />
           ) : (
