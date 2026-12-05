@@ -40,6 +40,10 @@ export function NewReportForm({
   const [photo, setPhoto] = useState<string | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [geocoding, setGeocoding] = useState(false)
+  const [pendingSuggestion, setPendingSuggestion] = useState<{
+    ra: string
+    address: string
+  } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [publicationAcknowledged, setPublicationAcknowledged] = useState(false)
@@ -104,7 +108,27 @@ export function NewReportForm({
   const handleGeocode = async () => {
     setGeocoding(true)
     setError(null)
+    setPendingSuggestion(null)
     const result = await reverseGeocode(coords.lat, coords.lng)
+    setGeocoding(false)
+    if (!result.ra && !result.address) {
+      setError(
+        "Não foi possível sugerir o endereço. Preencha os campos manualmente.",
+      )
+      return
+    }
+    // Não sobrescreve em silêncio o que o usuário já digitou: se a
+    // sugestão diverge de um campo preenchido, pede confirmação.
+    const raDiffers =
+      ra.trim() !== "" && result.ra !== "" && result.ra !== ra.trim()
+    const addressDiffers =
+      address.trim() !== "" &&
+      result.address !== "" &&
+      result.address !== address.trim()
+    if (raDiffers || addressDiffers) {
+      setPendingSuggestion({ ra: result.ra, address: result.address })
+      return
+    }
     if (result.ra) setRa(result.ra)
     if (result.address) setAddress(result.address)
     if (!result.ra || !result.address) {
@@ -112,7 +136,13 @@ export function NewReportForm({
         "Não foi possível sugerir o endereço. Preencha os campos manualmente.",
       )
     }
-    setGeocoding(false)
+  }
+
+  const applySuggestion = () => {
+    if (!pendingSuggestion) return
+    if (pendingSuggestion.ra) setRa(pendingSuggestion.ra)
+    if (pendingSuggestion.address) setAddress(pendingSuggestion.address)
+    setPendingSuggestion(null)
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -266,7 +296,10 @@ export function NewReportForm({
               <div className="relative">
                 <input
                   value={ra}
-                  onChange={(e) => setRa(e.target.value)}
+                  onChange={(e) => {
+                    setRa(e.target.value)
+                    setPendingSuggestion(null)
+                  }}
                   minLength={REPORT_LIMITS.raMin}
                   maxLength={REPORT_LIMITS.raMax}
                   placeholder={geocoding ? "Detectando…" : "Asa Sul"}
@@ -283,7 +316,10 @@ export function NewReportForm({
               <div className="relative">
                 <input
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => {
+                    setAddress(e.target.value)
+                    setPendingSuggestion(null)
+                  }}
                   minLength={REPORT_LIMITS.addressMin}
                   maxLength={REPORT_LIMITS.addressMax}
                   placeholder={geocoding ? "Detectando…" : "SQS 510"}
@@ -297,6 +333,48 @@ export function NewReportForm({
               </div>
             </Field>
           </div>
+
+          {pendingSuggestion && (
+            <div className="border border-cerrado bg-cerrado/[0.06] px-3 py-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-cerrado">
+                Sugestão diferente do que você digitou
+              </p>
+              {ra.trim() !== "" &&
+                pendingSuggestion.ra !== "" &&
+                pendingSuggestion.ra !== ra.trim() && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                    Região adm. atual: {ra.trim()}
+                    <br />
+                    Sugerida: {pendingSuggestion.ra}
+                  </p>
+                )}
+              {address.trim() !== "" &&
+                pendingSuggestion.address !== "" &&
+                pendingSuggestion.address !== address.trim() && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink">
+                    Endereço atual: {address.trim()}
+                    <br />
+                    Sugerido: {pendingSuggestion.address}
+                  </p>
+                )}
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={applySuggestion}
+                  className="flex-1 border border-cerrado bg-cerrado px-3 py-1.5 font-display text-xs font-semibold text-paper transition-colors hover:opacity-90"
+                >
+                  Usar sugestão
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingSuggestion(null)}
+                  className="flex-1 border border-line px-3 py-1.5 font-display text-xs font-semibold text-ink transition-colors hover:border-ink"
+                >
+                  Manter o meu
+                </button>
+              </div>
+            </div>
+          )}
 
           {geocoding && (
             <p role="status" className="text-center text-[11px] text-cerrado">
