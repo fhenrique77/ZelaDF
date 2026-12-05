@@ -49,12 +49,28 @@ export function NewReportForm({
   const submissionRef = useRef<{ fingerprint: string; key: string } | null>(null)
 
   const c = CATEGORIES[category]
-  const valid =
-    title.trim() &&
-    ra.trim() &&
-    address.trim() &&
-    publicationAcknowledged &&
-    !submitting
+  // Campos que ainda faltam para publicar, com os mesmos limites mínimos
+  // usados por validateReport — o botão nunca fica travado sem explicação.
+  const missingFields = (): string[] => {
+    const missing: string[] = []
+    const titleLength = title.trim().length
+    if (titleLength === 0) missing.push("título")
+    else if (titleLength < REPORT_LIMITS.titleMin)
+      missing.push(`título (mínimo ${REPORT_LIMITS.titleMin} caracteres)`)
+    const raLength = ra.trim().length
+    if (raLength === 0) missing.push("região administrativa")
+    else if (raLength < REPORT_LIMITS.raMin)
+      missing.push(
+        `região administrativa (mínimo ${REPORT_LIMITS.raMin} caracteres)`,
+      )
+    const addressLength = address.trim().length
+    if (addressLength === 0) missing.push("endereço")
+    else if (addressLength < REPORT_LIMITS.addressMin)
+      missing.push(`endereço (mínimo ${REPORT_LIMITS.addressMin} caracteres)`)
+    if (!publicationAcknowledged) missing.push("aceite das regras")
+    return missing
+  }
+  const missing = missingFields()
 
   useEffect(
     () => () => {
@@ -101,7 +117,7 @@ export function NewReportForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!valid) return
+    if (submitting) return
     const errors = validateReport({
       category,
       title,
@@ -114,6 +130,12 @@ export function NewReportForm({
     })
     if (errors.length > 0) {
       setError(errors[0])
+      return
+    }
+    if (!publicationAcknowledged) {
+      setError(
+        "Confirme que leu a Política de Privacidade e aceita as Regras da comunidade para publicar.",
+      )
       return
     }
 
@@ -384,28 +406,35 @@ export function NewReportForm({
           )}
         </div>
 
-        <div className="sticky bottom-0 flex gap-2 border-t border-line bg-paper px-5 py-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 border border-line py-2.5 font-display text-sm font-semibold text-ash transition-colors hover:border-ink hover:text-ink"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={!valid}
-            className="flex-1 bg-terracota py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {submitting ? (
-              <span className="flex items-center justify-center gap-2">
-                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-paper border-t-transparent" />
-                Enviando…
-              </span>
-            ) : (
-              "Publicar aviso"
-            )}
-          </button>
+        <div className="sticky bottom-0 border-t border-line bg-paper px-5 py-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 border border-line py-2.5 font-display text-sm font-semibold text-ash transition-colors hover:border-ink hover:text-ink"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 bg-terracota py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {submitting ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-paper border-t-transparent" />
+                  Enviando…
+                </span>
+              ) : (
+                "Publicar aviso"
+              )}
+            </button>
+          </div>
+          {missing.length > 0 && (
+            <p role="status" className="mt-2 text-xs leading-relaxed text-ash">
+              Falta: {missing.join(", ")}.
+            </p>
+          )}
         </div>
       </form>
     </div>
