@@ -364,6 +364,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  onInput={(e) => setPhone(e.currentTarget.value)}
+                  autoComplete="tel"
                   placeholder="61999999999"
                   className={inputCls}
                 />
@@ -395,6 +397,10 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onInput={(e) => setPassword(e.currentTarget.value)}
+                  autoComplete={
+                    phoneMode === "signup" ? "new-password" : "current-password"
+                  }
                   placeholder="••••••"
                   className={inputCls}
                   onKeyDown={(e) => e.key === "Enter" && handlePhone()}
