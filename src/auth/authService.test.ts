@@ -231,14 +231,13 @@ describe("translateAuthError", () => {
       "something unexpected happened",
       "Não foi possível concluir. Tente novamente.",
     ],
-    ["Supabase não configurado", "Supabase não configurado"],
     [
-      "Aguarde o envio do código em andamento.",
-      "Aguarde o envio do código em andamento.",
+      "Token has expired or is invalid",
+      "Código inválido ou expirado. Confira o código ou solicite outro.",
     ],
     [
-      "Aguarde 60s para enviar outro código.",
-      "Aguarde 60s para enviar outro código.",
+      "Aguarde antes de tentar novamente para synthetic@example.invalid",
+      "Não foi possível concluir. Tente novamente.",
     ],
     [null, null],
   ])("traduz %s para %s", (input, expected) => {

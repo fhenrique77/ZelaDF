@@ -8,20 +8,12 @@ export type AuthOperationResult = { error: string | null }
 
 /**
  * Traduz mensagens de erro do Supabase para português, com uma próxima ação.
- * Mensagens já em português geradas pelo próprio serviço passam sem alteração.
  * Mensagens desconhecidas caem no texto genérico; o detalhe técnico fica só
  * no log (o sanitizador do logger descarta a mensagem original, que pode
  * conter dados da conta, como o e-mail) e nunca chega à interface.
  */
 export function translateAuthError(message: string | null): string | null {
   if (!message) return null
-  if (
-    message === "Supabase não configurado" ||
-    message.startsWith("Aguarde ") ||
-    message.startsWith("Não foi possível enviar o código.")
-  ) {
-    return message
-  }
   const lower = message.toLowerCase()
   if (lower.includes("email address") && lower.includes("is invalid")) {
     return "Digite um e-mail válido para receber o código."
@@ -31,6 +23,9 @@ export function translateAuthError(message: string | null): string | null {
   }
   if (lower.includes("invalid login credentials")) {
     return "Número ou senha incorretos. Verifique os dados ou crie uma conta."
+  }
+  if (lower.includes("token has expired or is invalid")) {
+    return "Código inválido ou expirado. Confira o código ou solicite outro."
   }
   if (
     lower.includes("failed to fetch") ||
@@ -93,9 +88,8 @@ export function createAuthService(auth: AuthGateway | null) {
         return { error: translateAuthError(error?.message ?? null) }
       } catch {
         return {
-          error: translateAuthError(
+          error:
             "Não foi possível enviar o código. Verifique a conexão e tente novamente.",
-          ),
         }
       } finally {
         otpSending = false
