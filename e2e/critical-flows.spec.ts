@@ -364,9 +364,10 @@ test("operador precisa justificar transição e vê histórico retornado", async
     .getByRole("button", { name: "Atualizar status", exact: true })
     .click()
   await expect(
-    page.getByText("Verificação sintética da equipe de teste.", {
-      exact: true,
-    }),
+    page.getByRole("listitem").getByText(
+      "Verificação sintética da equipe de teste.",
+      { exact: true },
+    ),
   ).toBeVisible()
   expect(backend.count("/rest/v1/rpc/change_report_status")).toBe(1)
   expect(
