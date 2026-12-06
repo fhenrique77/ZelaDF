@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   map: {
     flyTo: vi.fn(),
     getZoom: () => 12,
+    getCenter: () => ({ lat: -15.79, lng: -47.88 }),
     getBounds: () => ({
       getSouth: () => -16,
       getNorth: () => -15,
@@ -35,7 +36,24 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("react-leaflet", () => ({
-  MapContainer: ({ children }: { children: ReactNode }) => children,
+  MapContainer: ({
+    children,
+    ref,
+  }: {
+    children: ReactNode
+    ref?: unknown
+  }) => {
+    // React 19 passa ref como prop: entrega o mapa mockado ao App via ref,
+    // como o MapContainer real faria.
+    const mapRef = ref as
+      | { current: unknown }
+      | ((instance: unknown) => void)
+      | null
+      | undefined
+    if (typeof mapRef === "function") mapRef(mocks.map)
+    else if (mapRef) mapRef.current = mocks.map
+    return children
+  },
   TileLayer: () => null,
   Marker: () => null,
   useMap: () => mocks.map,
@@ -700,6 +718,27 @@ describe("marcar local por coordenadas", () => {
     await click(button("Usar estas coordenadas"))
 
     expect(container.textContent).toContain("-15.7939, -47.8828")
+  })
+
+  it("restaura a vista do mapa ao cancelar o formulário", async () => {
+    const { lat, lng } = await openCoordsForm()
+    await act(async () => {
+      setInputValue(lat, "-15.7939")
+      setInputValue(lng, "-47.8828")
+    })
+    await click(button("Usar estas coordenadas"))
+
+    expect(container.textContent).toContain("Novo aviso")
+    expect(container.textContent).toContain("Publicar aviso")
+
+    mocks.map.flyTo.mockClear()
+    await click(button("Cancelar"))
+
+    expect(mocks.map.flyTo).toHaveBeenCalledTimes(1)
+    expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.79, -47.88], 12, {
+      duration: 0.8,
+    })
+    expect(container.textContent).not.toContain("Publicar aviso")
   })
 
   it("rejeita coordenadas fora do intervalo sem abrir o formulário", async () => {
