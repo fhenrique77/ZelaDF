@@ -1,5 +1,17 @@
 ﻿# Backend ZelaDF — pendências para produção
 
+## Revalidação de 06/12/2026
+
+- `main` `a885ffd`: CI pós-merge aprovado ([47601547370](https://github.com/fhenrique77/ZelaDF/actions/runs/47601547370)); web de produção `dpl_3YMYRC4XG1JMfRHSa4KP37nUMmvP` READY.
+- Os sete contratos pgTAP foram executados no Supabase staging vazio, em transações com rollback: RLS 68, solicitação de exclusão 16, execução de exclusão 19, limpeza de fotos 23, visibilidade 23, origem 12 e quotas 22. **183/183** assertions aprovadas. Após os testes, contagem zero de contas, avisos, votos, solicitações e objetos de foto; a extensão de teste temporária não permaneceu instalada.
+- APIs de produção e staging: `/health` e `/ready` HTTP 200. Isso não homologa escritas/Auth/Storage via HTTP ou o corte das flags.
+- Auditoria somente leitura: produção tem oito contas Auth, 19 avisos, cinco votos e três objetos de foto. Não há referências Auth órfãs entre autorias preenchidas nem divergência de contadores; 15 avisos e um voto têm autoria nula. Há 11 avisos ocultados com fotos, oito referências fora do prefixo canônico deste projeto e um objeto com pasta divergente do proprietário. O bucket ainda é público em produção; privado em staging. Não apagar, mover, reatribuir ou publicar objetos por inferência.
+- A auditoria de presença confirma 0/14 objetos do primeiro corte FastAPI em produção e 14/14 em staging. Nenhum histórico remoto de migrations foi encontrado. As diferenças de coluna, constraints, grants, funções, triggers, policies e bucket exigem reconciliação semântica. A igualdade de contagens ou de fingerprints de uma seção não é prova de equivalência completa.
+- Reproduzir a auditoria de dados sem expor linhas com [backend_promotion_data_preflight.sql](../supabase/audit/backend_promotion_data_preflight.sql). Configure o origin exato no mesmo bloco transacional para contar referências fora do prefixo; esse indicador não valida integralmente a propriedade nem a existência do objeto.
+- A promoção da produção continua bloqueada: não foi possível criar/verificar um backup completo restaurável de banco/Auth/Storage pelas interfaces conectadas. Não executar `db push`, `migration repair`, seed nem reaplicar o baseline reconstruído. Depois do backup restaurado em ambiente isolado, reconciliar os históricos e ensaiar as seis migrations de 24–26/09 antes das seis de segurança de fotos/quotas de 02–03/10. Preservar o corte separado do push. A tradução de PT429 em HTTP 500 DatabaseError no Storage continua uma pendência da camada HTTP; a negativa da quota está comprovada por SQL, não pela mensagem ao cliente.
+- Não ativar as flags FastAPI de produção, o executor administrativo, a limpeza de fotos ou o push por causa dos resultados de staging. A issue #16 depende de controlador, canal, prazo e operação humana definidos. Não há prova de homologação de APK instalado nesta rodada.
+
+
 Revisão: 2026-10-01. Publicar a API e transferir o tráfego do aplicativo são etapas distintas. O ensaio em staging está descrito na seção 4.
 
 ## Estado atual
