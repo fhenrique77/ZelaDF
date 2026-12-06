@@ -29,4 +29,31 @@ describe("public privacy notice", () => {
     expect(policy).toContain("O registro do pedido é feito no aplicativo")
     expect(policy).toContain("processada manualmente pelo responsável")
   })
+
+  it("does not present registration as blocked by a launch validation", () => {
+    expect(policy).not.toContain("ainda depende de validação operacional")
+    expect(policy).not.toContain("antes do lançamento")
+    expect(policy).toContain(
+      "O pedido de exclusão já pode ser registrado no aplicativo",
+    )
+  })
+})
+
+describe("public account-deletion page", () => {
+  const page = read("public/account-deletion.html")
+
+  it("uses one consistent channel for the request", () => {
+    expect(page).toContain(
+      "no aplicativo ZelaDF — no navegador, sem instalar o aplicativo Android, ou no Android",
+    )
+    expect(page).toContain("Registrar solicitação")
+    expect(page).not.toContain("antes do lançamento")
+  })
+
+  it("presents the missing follow-up as a limitation, not a blocker", () => {
+    expect(page).toContain(
+      "isso limita o acompanhamento posterior, não o registro do pedido",
+    )
+    expect(page).toContain("O canal para quem perdeu acesso à conta ainda não foi definido")
+  })
 })
