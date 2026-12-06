@@ -49,6 +49,7 @@ export function AccountDeletionEntry({
 }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(hasIntent)
+  const trigger = useRef<HTMLButtonElement>(null)
   const wasAuthenticated = useRef(Boolean(user))
   useEffect(() => {
     rememberIntent(open)
@@ -65,11 +66,15 @@ export function AccountDeletionEntry({
   const close = () => {
     clearIntent()
     setOpen(false)
+    // The native dialog is already closed. After a change of identity its
+    // original opener may be detached; restore focus to the current trigger.
+    trigger.current?.focus()
   }
 
   return (
     <>
       {(!authenticatedTriggerOnly || user) && <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Solicitar exclusão da conta"

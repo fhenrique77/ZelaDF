@@ -183,6 +183,31 @@ describe("account deletion flow", () => {
     expect(container.textContent).toContain("Registrar solicitação")
   })
 
+  it.each(["visitor", "account-a"])(
+    "restores focus to the current trigger after identity changes from %s",
+    async (initial) => {
+      mocks.user = initial === "visitor" ? null : { id: initial }
+      await render()
+      await click("Solicitar exclusão da conta")
+      const previousTrigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Solicitar exclusão da conta"]',
+      )
+      mocks.user = { id: "account-b" }
+      await render()
+      const currentTrigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Solicitar exclusão da conta"]',
+      )!
+      expect(currentTrigger).not.toBe(previousTrigger)
+      const closeButton = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar solicitação de exclusão"]',
+      )!
+      closeButton.focus()
+      await click("Fechar solicitação de exclusão")
+      expect(document.activeElement).toBe(currentTrigger)
+      expect(mocks.request).not.toHaveBeenCalled()
+    },
+  )
+
   it("resets confirmation after closing and reopening", async () => {
     await render()
     await click("Solicitar exclusão da conta")
