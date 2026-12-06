@@ -503,6 +503,11 @@ test("páginas públicas abrem o pedido sem exigir Android e login fica acessív
   await expect(
     dialog.getByRole("button", { name: "Registrar solicitação", exact: true }),
   ).toBeVisible()
+  await dialog.getByRole("button", { name: "Fechar solicitação de exclusão" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("button", {
+    name: "Solicitar exclusão da conta", exact: true,
+  })).toBeFocused()
   expect(backend.count("/rest/v1/rpc/request_account_deletion")).toBe(0)
 })
 
