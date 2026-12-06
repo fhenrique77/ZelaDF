@@ -48,4 +48,20 @@ describe("parseCoordinates", () => {
       error: "A longitude informada é inválida.",
     })
   })
+
+  it.each(["0x10", "0b10", "0o10", "1e1", "Infinity", "NaN", "1,2.3", "--15"])(
+    "rejeita a sintaxe não decimal %s em ambas as coordenadas",
+    (value) => {
+      expect(parseCoordinates(value, "-47.8828").coords).toBeNull()
+      expect(parseCoordinates("-15.7939", value).coords).toBeNull()
+    },
+  )
+
+  it("aceita os limites inclusivos e o zero", () => {
+    expect(parseCoordinates(" -90 ", "+180").coords).toEqual({ lat: -90, lng: 180 })
+    expect(parseCoordinates("90", "-180").coords).toEqual({ lat: 90, lng: -180 })
+    expect(parseCoordinates("0", "0").coords).toEqual({ lat: 0, lng: 0 })
+    expect(parseCoordinates(".5", "-,5").coords).toEqual({ lat: 0.5, lng: -0.5 })
+  })
+
 })

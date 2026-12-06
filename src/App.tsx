@@ -199,7 +199,12 @@ export default function App() {
   // Consulta somente o viewport e os filtros atuais. Respostas antigas são ignoradas.
   const loadData = useCallback(async () => {
     // A consulta seguinte usa o viewport atual depois que os votos terminarem.
-    if (!queryBounds || voteRequestsRef.current.size > 0) return
+    // Nenhuma consulta foi iniciada aqui: não deixe um "consultando" de
+    // uma consulta substituída travar os botões de atualizar/tentar de novo.
+    if (!queryBounds || voteRequestsRef.current.size > 0) {
+      setQuerying(false)
+      return
+    }
 
     const requestId = ++loadRequestRef.current
     if (!hasLoadedRef.current) setLoading(true)
@@ -400,6 +405,10 @@ export default function App() {
       setShowAuth(true)
       return
     }
+    setShowCoordsForm(false)
+    setCoordsLat("")
+    setCoordsLng("")
+    setCoordsError(null)
     setAdding(true)
     setSelectedId(null)
     setSheetOpen(false)
@@ -766,7 +775,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRefresh}
-                  disabled={refreshing || querying}
+                  disabled={refreshing}
                   className="mt-1 font-mono text-[10px] uppercase underline underline-offset-2 disabled:opacity-50"
                 >
                   tentar novamente
@@ -824,7 +833,7 @@ export default function App() {
                         onChange={(event) => setCoordsLat(event.target.value)}
                         inputMode="decimal"
                         placeholder="Ex.: -15.7939"
-                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 outline-none"
+                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-paper"
                       />
                     </label>
                     <label className="block text-left">
@@ -834,7 +843,7 @@ export default function App() {
                         onChange={(event) => setCoordsLng(event.target.value)}
                         inputMode="decimal"
                         placeholder="Ex.: -47.8828"
-                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 outline-none"
+                        className="mt-1 w-full border border-paper/60 bg-transparent px-2 py-1.5 text-sm text-paper placeholder:text-paper/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-paper"
                       />
                     </label>
                   </div>
@@ -877,7 +886,10 @@ export default function App() {
             </button>
             <button
               onClick={handleRefresh}
-              disabled={refreshing || querying}
+              // Atualizar manualmente fica sempre disponível (só não durante
+              // outra atualização): a consulta recarrega o feed público e
+              // consultas concorrentes são descartadas pelo requestId.
+              disabled={refreshing}
               className="grid h-10 w-10 place-items-center border border-line bg-paper shadow-md transition-colors hover:bg-concrete disabled:opacity-50"
               title="Atualizar avisos"
             >

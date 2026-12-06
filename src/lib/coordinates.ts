@@ -6,7 +6,7 @@ import type { LatLng } from "./gps"
  * intervalos usados por validateReport. Não restringe ao DF: validateReport
  * também não restringe, e o mapa permite marcar qualquer ponto.
  */
-export type ParsedCoordinates = { coords: LatLng error: null } | {
+export type ParsedCoordinates = { coords: LatLng; error: null } | {
   coords: null
   error: string
 }
@@ -17,7 +17,7 @@ export function parseCoordinates(
 ): ParsedCoordinates {
   const parse = (text: string): number | null => {
     const normalized = text.trim().replace(",", ".")
-    if (normalized === "") return null
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return null
     const value = Number(normalized)
     return Number.isFinite(value) ? value : null
   }
