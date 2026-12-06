@@ -168,6 +168,10 @@ export default function App() {
   const [historyRevision, setHistoryRevision] = useState(0)
   const [reloadRevision, setReloadRevision] = useState(0)
   const mapRef = useRef<L.Map | null>(null)
+  // Vista do mapa (centro + zoom) no momento em que o rascunho foi criado.
+  // Cancelar o formulário restaura essa vista, para não perder o zoom do
+  // ponto escolhido (por toque ou por coordenadas digitadas).
+  const draftViewRef = useRef<{ center: LatLng; zoom: number } | null>(null)
   const hasLoadedRef = useRef(false)
   const loadRequestRef = useRef(0)
   const voteRequestsRef = useRef(new Set<string>())
@@ -414,6 +418,37 @@ export default function App() {
     setSheetOpen(false)
   }
 
+  // Guarda a vista atual do mapa antes de criar o rascunho, para poder
+  // restaurá-la caso o formulário seja cancelado.
+  const createDraft = useCallback((coords: LatLng) => {
+    const map = mapRef.current
+    if (map) {
+      const center = map.getCenter()
+      draftViewRef.current = {
+        center: { lat: center.lat, lng: center.lng },
+        zoom: map.getZoom(),
+      }
+    }
+    setDraft(coords)
+  }, [])
+
+  // Cancela o formulário do novo aviso e restaura a vista do mapa de antes
+  // do rascunho. Se o mapa nunca perdeu a vista, o flyTo é inofensivo
+  // (mesmo centro e zoom); se perdeu, o zoom do ponto é recuperado.
+  const cancelDraft = useCallback(() => {
+    setDraft(null)
+    setAdding(false)
+    const savedView = draftViewRef.current
+    draftViewRef.current = null
+    if (savedView && mapRef.current) {
+      mapRef.current.flyTo(
+        [savedView.center.lat, savedView.center.lng],
+        savedView.zoom,
+        { duration: 0.8 },
+      )
+    }
+  }, [])
+
   const selectReport = (id: string) => {
     setSelectedId(id)
     setAdding(false)
@@ -461,6 +496,9 @@ export default function App() {
 
     setDraft(null)
     setAdding(false)
+    // Rascunho consumido: não há vista a restaurar (o mapa já voa para o
+    // aviso publicado via MapController).
+    draftViewRef.current = null
   }
 
   // Gate: exige login para votar
@@ -723,7 +761,7 @@ export default function App() {
             />
             <MapController
               focus={selected}
-              onMapClick={(lat, lng) => setDraft({ lat, lng })}
+              onMapClick={(lat, lng) => createDraft({ lat, lng })}
               adding={adding}
             />
             <MapViewportObserver onBoundsChange={handleBoundsChange} />
@@ -811,13 +849,16 @@ export default function App() {
                   onSubmit={(event) => {
                     event.preventDefault()
                     const result = parseCoordinates(coordsLat, coordsLng)
-                    if (result.error) {
+                    // Comparação explícita: discrimina a união
+                    // ParsedCoordinates ("" também é falsy, então um teste
+                    // de truthiness não estreitaria result.coords).
+                    if (result.error !== null) {
                       setCoordsError(result.error)
                       return
                     }
                     setCoordsError(null)
                     setShowCoordsForm(false)
-                    setDraft(result.coords)
+                    createDraft(result.coords)
                   }}
                   className="pointer-events-auto mt-3 border-t border-paper/40 pt-3 text-left"
                 >
@@ -1033,10 +1074,7 @@ export default function App() {
       {draft && (
         <NewReportForm
           coords={draft}
-          onCancel={() => {
-            setDraft(null)
-            setAdding(false)
-          }}
+          onCancel={cancelDraft}
           onSubmit={submitReport}
         />
       )}
