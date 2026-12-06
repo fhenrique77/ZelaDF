@@ -1,6 +1,8 @@
 # ZelaDF — Status atual
 
-Revisão documental e operacional: 2026-12-05. Pendências do backend de produção em [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md).
+Revisão documental e operacional: 2026-12-06. Pendências do backend de produção em [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md).
+
+**Revisão de 06/12.** O PR #37 alinhou as páginas de privacidade e exclusão ao pedido de conta pelo navegador e pelo Android. O PR #38 preservou a vista do mapa ao cancelar um rascunho. Os jobs web e banco passaram nos dois PRs. No Chromium desktop e mobile, quatro testes isolados restauraram o zoom após marcar o ponto no mapa ou usar coordenadas. A issue #36 foi encerrada com a versão vigente das Regras da comunidade preservada. A edição de uma futura versão precisa coordenar a página, o cliente, a API e o aceite no Supabase. A issue #16 acompanha a definição do controlador e do canal de privacidade.
 
 **Publicação da segunda rodada de 05/12.** Os PRs #27 a #30 entraram na `main` com melhorias no estado vazio, na escolha do tipo de problema, no login por celular e no perfil. A Vercel serve o deployment `dpl_CLUvdLVNZJ4UqXgVqZgbHSejuoBa`, fonte `74860a5`, com rollback para `dpl_Gt9YjDt7h3yARcJydipTxthrqFbR`. Candidato e domínio público passaram no Chromium a 1293 e 390 px, com mapa, leitura do feed, login por celular simulado, privacidade e entrada do fluxo de exclusão. A função de push respondeu HTTP 503.
 
