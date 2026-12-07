@@ -267,4 +267,33 @@ describe("cadastro por celular com nome opcional", () => {
       undefined,
     )
   })
+
+  it("exige senha com pelo menos 8 caracteres no cadastro", async () => {
+    mocks.signUpWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    await act(async () => button("Não tem conta? Criar agora").click())
+    await setInput(
+      container.querySelector('input[type="tel"]')!,
+      "61999999999",
+    )
+    await setInput(
+      container.querySelector('input[type="password"]')!,
+      "senha12",
+    )
+    await act(async () => button("Criar conta").click())
+    expect(mocks.signUpWithPhone).not.toHaveBeenCalled()
+    expect(container.textContent).toContain("pelo menos 8 caracteres")
+
+    await setInput(
+      container.querySelector('input[type="password"]')!,
+      "senha123",
+    )
+    await act(async () => button("Criar conta").click())
+    expect(mocks.signUpWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+      undefined,
+    )
+  })
 })

@@ -136,8 +136,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       setError("Preencha o celular e a senha.")
       return
     }
-    if (phoneMode === "signup" && enteredPassword.length < 6) {
-      setError("Use uma senha com pelo menos 6 caracteres.")
+    if (phoneMode === "signup" && enteredPassword.length < 8) {
+      setError("Use uma senha com pelo menos 8 caracteres.")
       return
     }
     setLoading(true)
@@ -406,13 +406,13 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               )}
               <label className="block">
                 <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
-                  Senha{phoneMode === "signup" ? " (mínimo 6 caracteres)" : ""}
+                  Senha{phoneMode === "signup" ? " (mínimo 8 caracteres)" : ""}
                 </span>
                 <input
                   type="password"
                   name="password"
                   required
-                  minLength={phoneMode === "signup" ? 6 : undefined}
+                  minLength={phoneMode === "signup" ? 8 : undefined}
                   defaultValue={password}
                   onInput={(e) => setPassword(e.currentTarget.value)}
                   autoComplete={
