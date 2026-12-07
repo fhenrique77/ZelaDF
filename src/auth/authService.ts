@@ -19,7 +19,9 @@ export function translateAuthError(message: string | null): string | null {
     return "Digite um e-mail válido para receber o código."
   }
   if (lower.includes("user already registered")) {
-    return "Já existe uma conta com esse número. Use “Já tem conta? Entrar”."
+    // Mensagem genérica de propósito: confirmar que o número já tem conta
+    // permitiria enumerar quais números estão cadastrados no ZelaDF.
+    return "Não foi possível criar a conta com esse número. Se você já tem conta, use “Já tem conta? Entrar”."
   }
   if (lower.includes("invalid login credentials")) {
     return "Número ou senha incorretos. Verifique os dados ou crie uma conta."
