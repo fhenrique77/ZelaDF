@@ -251,7 +251,7 @@ describe("translateAuthError", () => {
     ],
     [
       "User already registered",
-      "Já existe uma conta com esse número. Use “Já tem conta? Entrar”.",
+      "Não foi possível criar a conta com esse número. Se você já tem conta, use “Já tem conta? Entrar”.",
     ],
     [
       "Invalid login credentials",
