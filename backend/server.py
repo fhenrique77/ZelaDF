@@ -112,6 +112,14 @@ async def request_context(request: Request, call_next):
             log.error("unhandled_api_failure")
             response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
     response.headers["X-Request-ID"] = request.state.request_id
+    # Security headers on every API response: the API serves JSON only, so
+    # frame-ancestors are denied and MIME sniffing is off. HSTS is set here
+    # as well as on the web host (vercel.json) because the API may be served
+    # from its own Vercel deployment.
+    response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     # Reads can include ownership, private votes and account-specific visibility.
     if request.url.path.startswith("/api/v1/"):
         response.headers["Cache-Control"] = "no-store"

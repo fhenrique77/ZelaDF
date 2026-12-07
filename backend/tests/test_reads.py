@@ -70,6 +70,9 @@ def test_reads_and_identity(monkeypatch):
             owned = client.get("/api/v1/reports", params=bounds, headers=alice)
             assert owned.json()["reports"][0]["isOwner"] is True
             assert owned.headers["Cache-Control"] == "no-store"
+            assert owned.headers["Strict-Transport-Security"] == "max-age=63072000; includeSubDomains; preload"
+            assert owned.headers["X-Content-Type-Options"] == "nosniff"
+            assert owned.headers["X-Frame-Options"] == "DENY"
             fail_ownership["value"] = True
             assert client.get("/api/v1/reports", params=bounds, headers=alice).json()["reports"][0]["isOwner"] is False
             fail_ownership["value"] = False
