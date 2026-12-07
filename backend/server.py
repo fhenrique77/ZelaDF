@@ -247,7 +247,11 @@ def parse_filters(request: Request):
 
 def report_dto(row, is_owner=False):
     try:
-        return {"id": row["id"], "category": row["category"], "title": row["title"], "description": row["description"] or "", "ra": row["ra"], "address": row["address"], "lat": row["lat"], "lng": row["lng"], "photo": row["photo_url"], "status": row["status"], "createdAt": row["created_at"], "confirmations": row["confirmations"], "isOwner": is_owner}
+        # Coordenadas públicas arredondadas para 4 casas decimais (~11 m):
+        # o banco guarda precisão total, mas o cliente só precisa do ponto
+        # do mapa. Devolver a precisão total permitiria coletar em massa a
+        # localização exata de quem reportou (ex.: de casa ou do trabalho).
+        return {"id": row["id"], "category": row["category"], "title": row["title"], "description": row["description"] or "", "ra": row["ra"], "address": row["address"], "lat": round(row["lat"], 4), "lng": round(row["lng"], 4), "photo": row["photo_url"], "status": row["status"], "createdAt": row["created_at"], "confirmations": row["confirmations"], "isOwner": is_owner}
     except KeyError as exc:
         raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
 

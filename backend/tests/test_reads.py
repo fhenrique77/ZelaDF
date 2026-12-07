@@ -103,3 +103,12 @@ def test_invalid_queries_and_tokens(monkeypatch):
             assert set(result.json()["error"]) == {"code", "message", "requestId"}
         assert client.get("/api/v1/me/reports", params=bounds).status_code == 401
         assert client.get("/api/v1/reports/nope").status_code == 400
+
+
+def test_report_dto_rounds_public_coordinates_to_4_decimals():
+    from server import report_dto
+
+    row = {**ROW, "lat": -15.79391234, "lng": -47.88285678}
+    dto = report_dto(row)
+    assert dto["lat"] == -15.7939
+    assert dto["lng"] == -47.8829
