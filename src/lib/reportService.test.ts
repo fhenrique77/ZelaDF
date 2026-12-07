@@ -159,6 +159,22 @@ describe("reportService", () => {
     expect(result.source).toBe("supabase")
   })
 
+  it("arredonda coordenadas públicas para 4 casas decimais", async () => {
+    const precise = { ...dbReport, lat: -15.79391234, lng: -47.88285678 }
+    supabaseMock.rpc.mockResolvedValue({ data: [precise], error: null })
+
+    const result = await fetchReports({
+      bounds: { south: -16, west: -48, north: -15, east: -47 },
+      userId: dbReport.author_id,
+      onlyMine: true,
+      limit: 200,
+    })
+
+    expect(result.reports).toHaveLength(1)
+    expect(result.reports[0].lat).toBe(-15.7939)
+    expect(result.reports[0].lng).toBe(-47.8829)
+  })
+
   it("propaga falha remota sem substituir por dados demo", async () => {
     const reportsQuery = createQuery({ data: null, error: { code: "network" } })
     routeQueries({ reports: [reportsQuery] })

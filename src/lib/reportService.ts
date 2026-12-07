@@ -215,6 +215,10 @@ type DbReport = {
 }
 
 function toReport(row: DbReport, isOwner = false): Report {
+  // Coordenadas públicas arredondadas para 4 casas decimais (~11 m), igual
+  // ao backend: o banco guarda precisão total, mas o cliente só precisa do
+  // ponto do mapa. Sem isso, o caminho direto ao Supabase devolveria a
+  // localização exata de quem reportou para qualquer cliente anônimo.
   return {
     id: row.id,
     category: row.category as CategoryId,
@@ -222,8 +226,8 @@ function toReport(row: DbReport, isOwner = false): Report {
     description: row.description || "",
     ra: row.ra,
     address: row.address,
-    lat: row.lat,
-    lng: row.lng,
+    lat: Math.round(row.lat * 10000) / 10000,
+    lng: Math.round(row.lng * 10000) / 10000,
     photo: row.photo_url,
     status: row.status as Status,
     confirmations: row.confirmations,
