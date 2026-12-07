@@ -204,6 +204,11 @@ describe("authService", () => {
     expect(gateway.updateUser).toHaveBeenLastCalledWith({
       data: { full_name: null },
     })
+
+    await auth.updateDisplayName("A".repeat(100))
+    expect(gateway.updateUser).toHaveBeenLastCalledWith({
+      data: { full_name: "A".repeat(80) },
+    })
   })
 
   it("retorna erro previsível ao atualizar o nome sem Supabase configurado", async () => {

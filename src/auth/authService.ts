@@ -137,7 +137,9 @@ export function createAuthService(auth: AuthGateway | null) {
       // O nome é privado: vai somente para user_metadata (full_name), onde
       // já alimenta o rótulo da conta. Limpar o nome grava null para o
       // rótulo voltar ao fallback. Nada é exibido como autoria pública.
-      const fullName = name.trim() || null
+      // Limite de 80 caracteres: sem teto, um nome arbitrariamente longo
+      // ficaria gravado em user_metadata sem nenhuma validação no cliente.
+      const fullName = name.trim().slice(0, 80) || null
       const { error } = await auth.updateUser({
         data: { full_name: fullName },
       })

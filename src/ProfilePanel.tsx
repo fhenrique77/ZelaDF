@@ -115,6 +115,7 @@ export function ProfilePanel({
               id="profile-name"
               aria-label="Nome"
               value={name}
+              maxLength={80}
               onChange={(e) => setName(e.target.value)}
               disabled={savingName}
               className="w-full border border-line bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50"
