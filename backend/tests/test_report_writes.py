@@ -50,7 +50,8 @@ def test_create_validates_identity_fields_and_replays_photo(monkeypatch):
         if path == "/auth/v1/user":
             return httpx.Response(200, json={"id": ALICE})
         if path == f"/storage/v1/object/info/report-photos/{PHOTO}":
-            return httpx.Response(200, json={"name": PHOTO_ID + ".jpg",
+            return httpx.Response(200, json={"name": PHOTO_ID + ".jpg", "owner_id": ALICE,
+                                             "bucket_id": "report-photos",
                                              "metadata": {"mimetype": "image/jpeg", "size": 1234}})
         if path == "/rest/v1/rpc/create_report_idempotent":
             data = json.loads(request.content)
@@ -130,7 +131,8 @@ def test_update_delete_authorization_and_cleanup(monkeypatch):
         if path == "/rest/v1/rpc/get_my_report_ids":
             return httpx.Response(200, json=[{"report_id": REPORT_ID}] if actor == ALICE else [])
         if path == f"/storage/v1/object/info/report-photos/{PHOTO}":
-            return httpx.Response(200, json={"name": PHOTO, "content_type": "image/jpeg", "size": 1234})
+            return httpx.Response(200, json={"name": PHOTO, "owner_id": ALICE, "bucket_id": "report-photos",
+                                             "content_type": "image/jpeg", "size": 1234})
         if path == "/rest/v1/reports" and request.method == "PATCH":
             state["photo"] = json.loads(request.content)["photo_url"]
             return httpx.Response(200, json=[report_row(state["photo"])])
@@ -185,7 +187,8 @@ def test_failed_create_compensates_unlinked_photo_and_rejects_bad_metadata(monke
         if path == "/auth/v1/user":
             return httpx.Response(200, json={"id": ALICE})
         if path == f"/storage/v1/object/info/report-photos/{PHOTO}":
-            return httpx.Response(200, json={"name": PHOTO, "metadata": {"size": 1234, "mimetype": state["mime"]}})
+            return httpx.Response(200, json={"name": PHOTO, "owner_id": ALICE, "bucket_id": "report-photos",
+                                             "metadata": {"size": 1234, "mimetype": state["mime"]}})
         if path == "/rest/v1/rpc/create_report_idempotent":
             return httpx.Response(503, json={"message": "private@example.invalid"})
         if path == "/rest/v1/reports" and request.method == "GET":
@@ -213,5 +216,31 @@ def test_failed_create_compensates_unlinked_photo_and_rejects_bad_metadata(monke
             assert "private@example.invalid" not in failed.text
             assert state["removed"]
             assert client.post("/api/v1/reports", headers=auth, content=b"x" * 65537).status_code == 413
+        finally:
+            app.state.http = original
+
+
+def test_create_rejects_photo_without_owner_id(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLIC_KEY", "public-test-key")
+
+    def upstream(request):
+        if request.url.path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": ALICE})
+        if request.url.path == f"/storage/v1/object/info/report-photos/{PHOTO}":
+            # Sem owner_id: a verificação de propriedade não pode presumir
+            # que o objeto é do autor — a foto deve ser rejeitada.
+            return httpx.Response(200, json={"name": PHOTO, "bucket_id": "report-photos",
+                                             "content_type": "image/jpeg", "size": 1234})
+        raise AssertionError(request.url.path)
+
+    with TestClient(app) as client:
+        original = app.state.http
+        app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+        try:
+            auth = {"Authorization": f"Bearer {token_for(ALICE)}", "Idempotency-Key": KEY}
+            response = client.post("/api/v1/reports", headers=auth, json=body(PHOTO))
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_photo"
         finally:
             app.state.http = original

@@ -440,9 +440,14 @@ async def ensure_owned_photo(request: Request, token: str, path: str, current_re
         metadata = info.get("metadata") or {}
         content_type = info.get("content_type", metadata.get("mimetype"))
         size = info.get("size", metadata.get("size"))
+        # Fail closed: um campo de propriedade ausente na resposta do Storage
+        # não pode ser tratado como "é do autor" — sem owner_id/bucket_id
+        # explícitos e iguais aos esperados, a foto é rejeitada.
+        owner_id = info.get("owner_id")
+        bucket_id = info.get("bucket_id")
         if (info.get("name") not in (path, filename) or content_type != PHOTO_MIME[extension]
                 or type(size) is not int or not 0 < size <= PHOTO_MAX_BYTES
-                or info.get("owner_id", actor) != actor or info.get("bucket_id", PHOTO_BUCKET) != PHOTO_BUCKET):
+                or owner_id != actor or bucket_id != PHOTO_BUCKET):
             raise ValueError("Invalid object metadata")
     except (ValueError, AttributeError, TypeError) as exc:
         raise ApiFailure(422, "invalid_photo", "Foto inválida.") from exc
