@@ -32,6 +32,7 @@ const expectedMigrations = [
   "20261003000300_report_and_photo_quotas.sql",
   "20261003000400_correct_private_photo_reads.sql",
   "20261003000500_count_storage_service_uploads.sql",
+  "20261207000100_enable_rls_push_status_event_claims.sql",
 ]
 
 describe("Supabase migration structure", () => {
@@ -260,6 +261,16 @@ describe("Supabase migration structure", () => {
       const actualHash = createHash("sha256").update(read(path)).digest("hex")
       expect(actualHash.toUpperCase()).toBe(expectedHash)
     }
+  })
+
+  it("enables RLS on the push status event claims table", () => {
+    const claims = read(
+      "supabase/migrations/20261207000100_enable_rls_push_status_event_claims.sql",
+    )
+
+    expect(claims).toContain(
+      "ALTER TABLE zeladf_private.push_status_event_claims ENABLE ROW LEVEL SECURITY",
+    )
   })
 
   it("keeps the remote audit script read-only", () => {
