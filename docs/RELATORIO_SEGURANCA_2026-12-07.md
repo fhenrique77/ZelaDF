@@ -1,76 +1,63 @@
 # Auditoria de segurança — ZelaDF — 2026-12-07
 
-Relatório da auditoria de segurança do ZelaDF, feita a pedido do proprietário do projeto em 2026-12-07. Auditoria não destrutiva: revisão de código e verificação ao vivo com a conta de teste, sem acesso a dados de usuários reais.
+Resumo público da auditoria não destrutiva solicitada pelo proprietário em 7 de dezembro de 2026. O objetivo é registrar evidências, limitações e acompanhamento das correções, sem publicar dados de usuários, credenciais, payloads de teste ou detalhes operacionais desnecessários de achados ainda abertos.
 
 ## Escopo e método
 
-- **Revisão de código** do repositório `fhenrique77/ZelaDF` (base `main` `ec51092` na data da auditoria): `src/`, `api/`, `backend/`, `supabase/`, `public/*.html` e `vercel.json`, por quatro auditores em paralelo — autenticação/segredos/headers; autorização/IDOR/RLS; XSS/injeção/privacidade; exclusão/LGPD/FastAPI.
-- **Verificação ao vivo** no navegador em 2026-12-07, das 13:46 às 13:54 (horário de Brasília), desktop 1920px, com a conta de teste por celular, conteúdo falso, aviso de teste excluído ao final, nome do perfil revertido e logout feito.
+- Revisão do código na base `ec51092`, incluindo frontend, API, migrations, configuração de publicação e documentação de privacidade.
+- Verificação no navegador em 07/12/2026 com conta e conteúdo de teste próprios. Segundo o registro da auditoria original, o conteúdo foi excluído, o perfil restaurado e a sessão encerrada.
+- Revisão posterior dos PRs, dos resultados do CI e do estado do Supabase por consultas administrativas somente leitura, além de uma implantação específica em staging e um ensaio SQL revertido.
+- Os resultados da auditoria original são históricos; não equivalem a uma nova execução dos testes de navegador.
 
-## Achados
+## Achados e acompanhamento
 
-| # | Severidade | Achado | Status |
-|---|-----------|--------|--------|
-| 1 | Alta (condicional) | Estado remoto do RLS/produção não verificado: as migrations locais incluem políticas permissivas históricas e uma migration de endurecimento, mas a produção pode ainda rodar as permissivas; executor de exclusão e bucket privado de fotos documentados como ausentes em produção. | Issue #44 |
-| 2 | Alta | Exclusão de conta não executável em produção (tabelas/funções do executor ausentes, conforme `docs/BACKEND_PRODUCAO.md`); sem SLA, sem notificação ao operador, sem canal de contato de privacidade. | Issue #44 |
-| 3 | Média | Coordenadas com precisão total devolvidas a qualquer cliente, inclusive anônimo, nos dois caminhos de leitura (`report_dto`, `toReport`). | PR #41 |
-| 4 | Média | Cadastro por telefone sem verificação por SMS (`signUpWithPhone` chama apenas `auth.signUp`; depende da configuração do painel do Supabase). | Issue #45 |
-| 5 | Média | Senha mínima de 6 caracteres, sem CAPTCHA, bloqueio ou rate limit no cliente; o único throttle de OTP é um cooldown de 60 s em `localStorage`. | PR #40 (senha mínima de 8 + erro genérico); CAPTCHA/limites na issue #45 |
-| 6 | Média | Sem limite de votos por tempo e sem rate limiting na API FastAPI. | Issue #47 |
-| 7 | Média | Remoção de EXIF/GPS só no cliente; upload direto ao Storage contorna a remoção. | Issue #46 |
-| 8 | Média (condicional) | Aplicação de fotos privadas depende da migration `20261003000100` estar aplicada remotamente. | Issue #44 |
-| 9 | Baixa | Enumeração de conta no cadastro por telefone (o erro traduzido confirma que o número já tem conta). | PR #40 |
-| 10 | Baixa | Sem HSTS no host web, sem headers de segurança na API FastAPI, e a CSP de produção permitia a origem de staging. | PR #39 |
-| 11 | Baixa | RLS não habilitado em `zeladf_private.push_status_event_claims` (única tabela de 18 sem RLS). | PR #42 |
-| 12 | Baixa | `ensure_owned_photo` tratava `owner_id`/`bucket_id` ausentes como "pertence a quem enviou", em vez de falhar fechado. | PR #43 |
-| 13 | Baixa | Nome de exibição do perfil sem limite de tamanho. | PR #43 (limite de 80 caracteres) |
-| 14 | Baixa | Chave de API Android do Firebase commitada em `google-services.json` (restrições não verificadas) + conta de serviço antiga removida em 2026-09-05 cuja rotação nunca foi confirmada. | Issue #48 |
-| 15 | Baixa | Caminho de armazenamento da foto embute o UUID do autor (`<authorId>/<uuid>`), tornando os avisos de um mesmo autor ligáveis apesar do anonimato "Cidadão". | Issue #48 |
-| 16 | Baixa | Gaps na operação da exclusão: processo de prova de identidade por trás do UUID de verificação não documentado, recibo de exclusão retido indefinidamente, travamentos silenciosos sem alerta. | Issue #48 |
-| 17 | Baixa | Sem bounding box do DF (coordenadas de qualquer lugar do mundo aceitas); funções `community_report_visible` / `report_photo_downloadable` executáveis por anônimo vazam um oráculo de visibilidade de moderação; sem fluxo de recuperação de senha. | Issue #48 (bounding box, oráculo) e #45 (recuperação) |
+A severidade abaixo reflete a triagem inicial, não uma comprovação de exploração.
 
-## Verificação ao vivo (2026-12-07, 13:46–13:54)
+| # | Severidade inicial | Área de melhoria | Acompanhamento |
+|---|---|---|---|
+| 1 | Alta (condicional) | Alinhamento do schema e das políticas entre ambientes | #44 |
+| 2 | Alta | Operação de exclusão de conta e atendimento ao titular | #44, #16 |
+| 3 | Média | Minimização de dados de localização | #41 fechado sem merge; acompanhamento #48 |
+| 4 | Média | Verificação de titularidade no cadastro | #45 |
+| 5 | Média | Política de senha e controles contra abuso de autenticação | #40 integrado; #45 aberto |
+| 6 | Média | Controles contra abuso de votos e requisições | #47 |
+| 7 | Média | Sanitização de metadados de imagens | #46 |
+| 8 | Média (condicional) | Privacidade dos arquivos de foto entre ambientes | #44 |
+| 9 | Baixa | Uniformidade das respostas de cadastro | #40 integrado; validação de servidor #45 |
+| 10 | Baixa | Revisão de headers e origens permitidas | #39 fechado sem merge |
+| 11 | Baixa | Defesa em profundidade de eventos de notificação | #42 integrado e validado em staging |
+| 12 | Baixa | Validação de propriedade das fotos | #43 fechado sem merge |
+| 13 | Baixa | Validação do nome de perfil | #43 fechado sem merge |
+| 14 | Baixa | Restrições de identificadores de API e gestão de credenciais | #48 |
+| 15 | Baixa | Minimização de identificadores correlacionáveis | #48 |
+| 16 | Baixa | Retenção, verificação e observabilidade da exclusão | #48, #16 |
+| 17 | Baixa | Escopo geográfico, visibilidade de moderação e recuperação de conta | #48, #45 |
 
-- **Headers — passou.** Os cinco headers presentes e bem configurados na página inicial: CSP restritiva, HSTS `max-age=63072000; includeSubDomains; preload`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` e `Referrer-Policy`, além de `Permissions-Policy` e redirecionamento HTTP→HTTPS 308. Observação: a CSP ainda permite a origem de staging, que o PR #39 remove.
-- **XSS armazenado — seguro.** Aviso de teste com `<script>alert('xss-test')</script>` no título e `<img src=x onerror=alert('xss-test')>` na descrição foi renderizado como texto literal escapado no feed, no detalhe e em "Meus avisos"; nada executou. O aviso foi excluído depois (contadores de volta a 0/0).
-- **Injeção de SQL — sem indício de vulnerabilidade.** O site não tem busca de texto livre (os filtros são botões fixos de tipo/status). No campo "Nome" do perfil, `' OR '1'='1` foi salvo como texto literal; `'; DROP TABLE reports; --` foi rejeitado pelo servidor duas vezes com a mensagem genérica "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.", enquanto um nome benigno salvou normalmente logo depois. Nada vazou, nada destrutivo.
-- **Força bruta — falha confirmada.** 5 tentativas seguidas com senha errada na conta de teste mostraram sempre o mesmo erro genérico, sem CAPTCHA, sem bloqueio, sem limitação e sem atraso perceptível; a 6ª tentativa, com a senha correta, entrou normalmente. Coberto pela issue #45.
-- **Coordenadas inválidas — passou.** 999/999 recusado com "A latitude informada é inválida." e longitude 999 com "A longitude informada é inválida.".
-- **IDOR (só dados próprios) — passou no que foi possível verificar.** Editar/excluir funcionaram apenas no próprio aviso de teste, com confirmação em dois passos para excluir; nenhum aviso de outro usuário foi aberto, editado ou excluído.
+## Resultados da verificação original no navegador
 
-## Limpo no código
+- **Headers:** os principais headers de segurança e o redirecionamento HTTPS foram observados no host testado. Isso não demonstra equivalência entre host web, API e demais ambientes.
+- **XSS e injeção SQL:** não houve execução de conteúdo injetado ou evidência de injeção nos casos ensaiados. A revisão encontrou escape de strings e consultas parametrizadas; não constitui garantia de ausência de vulnerabilidades.
+- **Autenticação:** o ensaio limitado com credenciais incorretas não observou desafio adicional ou bloqueio perceptível. Isso não demonstra ausência de rate limiting nem resistência a força bruta; os controles de servidor precisam ser verificados na #45.
+- **Coordenadas:** os casos de latitude e longitude fora da faixa válida foram rejeitados.
+- **Autorização:** edição e exclusão do próprio aviso funcionaram. Não houve teste negativo entre duas contas independentes nessa rodada; não é possível concluir ausência de IDOR a partir desse ensaio.
+- **Privacidade:** a identidade pública apresentada é “Cidadão”, mas isso não garante anonimato irreversível. Há riscos de correlação e exposição de informações no conteúdo e nos metadados.
+- **Credenciais:** não foi realizada auditoria integral do histórico Git, dos provedores ou da rotação de chaves. A revisão não certifica ausência de segredos históricos ou em infraestrutura.
 
-- Sem XSS armazenado: zero `dangerouslySetInnerHTML`/`innerHTML`/`eval` em `src/`, `api/` e `backend/`; strings de usuário renderizadas com o escape do JSX do React.
-- Sem SQL injection: cliente Supabase parametrizado, filtros com allowlist, validação de UUID.
-- Sem IDOR para editar/excluir/votar/perfil/bloqueios/exclusão na cadeia atual de migrations (propriedade verificada no servidor via RLS/RPC; grants de coluna excluem `author_id`/`status`/`confirmations`).
-- Anonimato "Cidadão" real nos dados retornados (selects públicos excluem campos de autor).
-- Nenhum endpoint de escrita sem autenticação na API FastAPI; nenhum segredo real commitado (só valores de teste; `.env` no `.gitignore`); webhook de push usa comparação de segredo em tempo constante; tokens nunca em URLs ou logs.
-- Suíte do frontend na base: 299 passed / 1 failed (a falha pré-existente em `tests/androidConfig.test.ts`).
+## Revisão e acompanhamento em 07/12/2026
 
-## PRs e issues da auditoria
+- PRs #40 e #42 integrados à main, que avançou para `e510e66`. O primeiro melhora a senha mínima e a mensagem de cadastro no cliente; não substitui controles de Auth no servidor.
+- PRs #39, #41 e #43 fechados sem merge, respectivamente por risco de compatibilidade das origens, proteção de localização insuficiente na fronteira de dados e incompatibilidade do contrato de propriedade de fotos. Permanecem pendências, não correções publicadas.
+- Consultas administrativas confirmaram RLS habilitado nas tabelas de avisos e votos em produção e staging. Habilitar RLS não comprova que todas as políticas, grants e caminhos de acesso estejam corretos.
+- A comparação de metadados confirmou divergências de schema e privacidade entre ambientes. A reconciliação e os testes de autorização da #44 seguem pendentes. Não foi executado push geral de migrations nem alteração no banco de produção.
+- A migration do #42 foi aplicada em staging e a verificação posterior confirmou RLS ativo e ausência de acesso direto pelos papéis cliente. O registro administrativo da migration recebeu uma versão gerada pelo provedor, distinta da versão do arquivo Git; não representa reconciliação do histórico completo.
+- Um protótipo SQL de quota de alterações de voto por conta foi ensaiado em staging com rollback. Os casos de limite, idempotência, contador, isolamento e expiração passaram. Não foi versionado nem implantado permanentemente; a #47 segue aberta, inclusive quanto ao limite geral da API e à concorrência.
+- Os jobs web e database do CI do commit `e510e66` e da versão inicial deste PR passaram. A execução original relatou 299 testes frontend aprovados e uma falha; são execuções distintas.
+- A publicação web da versão `e510e66` foi solicitada à Vercel. O estado da publicação deve ser consultado no painel do provedor; solicitação de build não equivale à confirmação de produção. O PR documental não altera o código executável nem os contratos da aplicação.
 
-PRs abertos a partir da base `ec51092` (todos sem merge pelo auditor; revisão e merge pelo proprietário):
+## Limitações e critérios de encerramento
 
-- PR #39 — HSTS e headers de segurança no host web e na API; remove a origem de staging da CSP.
-- PR #40 — mensagem genérica no cadastro por telefone e senha mínima de 8 caracteres.
-- PR #41 — arredondar coordenadas públicas dos avisos para 4 casas decimais.
-- PR #42 — habilitar RLS em `zeladf_private.push_status_event_claims`.
-- PR #43 — verificação de propriedade da foto falha fechado; nome do perfil limitado a 80 caracteres.
+Não foram realizados nesta revisão testes completos de carga, concorrência, isolamento entre contas no navegador, auditoria integral de credenciais ou verificação exaustiva de configuração Auth. A configuração dos provedores, a reconciliação do histórico de migrations e a restauração integral de backup permanecem critérios de validação da promoção de banco de produção, conforme [operação do Supabase](../supabase/README.md) e [backend de produção](BACKEND_PRODUCAO.md).
 
-Issues abertas:
+Os prazos de retenção, o responsável pelo tratamento e o canal operacional devem ser definidos e verificados antes de encerrar as pendências de privacidade, conforme [PRIVACY.md](../PRIVACY.md). Nenhuma retenção fixa de cinco anos foi comprovada.
 
-- #44 (alta) — verificar estado remoto: RLS endurecido, executor de exclusão e bucket privado de fotos (o proprietário deve rodar `supabase/audit/remote_schema_audit.sql` contra a produção).
-- #45 (média) — confirmar configurações do Supabase Auth: verificação de telefone, CAPTCHA/limites e recuperação de senha.
-- #46 (média) — remoção de EXIF/GPS só no cliente; upload direto ao Storage preserva o EXIF.
-- #47 (média) — sem limite de votos por tempo e sem rate limiting na API FastAPI.
-- #48 (baixa) — acompanhamentos: chave Firebase, UUID no caminho da foto, operação da exclusão, bounding box e oráculo de moderação.
-
-Situação dos PRs verificada após a revisão do proprietário: **#40 e #42 foram mergeados** (`main` avançou para `e510e66`); **#39, #41 e #43 foram fechados sem merge**. Ou seja, as correções de senha/erro genérico e de RLS na tabela de push estão na `main`; as de headers, coordenadas e foto continuam fora do código publicado. Nota: os PRs #41 e #43 tocam `backend/server.py` em funções diferentes — mesclar um pode exigir rebase do outro.
-
-## Limitações (declaradas honestamente)
-
-- O estado remoto do Supabase (issue #44) **não** foi verificado ao vivo; é o achado mais grave e depende da auditoria de schema contra a produção.
-- Nenhum teste de carga/DoS.
-- O teste de força bruta foi limitado a 5 tentativas erradas, só na conta de teste.
-- Nenhum teste de acesso direto por URL/ID a aviso de outro usuário (exigiria tentar abrir dados de terceiros).
-- Não existe nenhuma afirmação de retenção de "5 anos" no repositório — os documentos de privacidade dizem que a retenção "permanece por definir".
+O encerramento de cada issue exige evidência da correção no ambiente pertinente. Este resumo não certifica segurança integral nem encerra os achados.
