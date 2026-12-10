@@ -168,10 +168,6 @@ export default function App() {
   const [historyRevision, setHistoryRevision] = useState(0)
   const [reloadRevision, setReloadRevision] = useState(0)
   const mapRef = useRef<L.Map | null>(null)
-  // Vista do mapa (centro + zoom) no momento em que o rascunho foi criado.
-  // Cancelar o formulário restaura essa vista, para não perder o zoom do
-  // ponto escolhido (por toque ou por coordenadas digitadas).
-  const draftViewRef = useRef<{ center: LatLng; zoom: number } | null>(null)
   const hasLoadedRef = useRef(false)
   const loadRequestRef = useRef(0)
   const voteRequestsRef = useRef(new Set<string>())
@@ -418,35 +414,26 @@ export default function App() {
     setSheetOpen(false)
   }
 
-  // Guarda a vista atual do mapa antes de criar o rascunho, para poder
-  // restaurá-la caso o formulário seja cancelado.
+  // Leva o mapa até o ponto escolhido (por toque ou por coordenadas
+  // digitadas), sem nunca afastar o zoom atual: o formulário abre sobre o
+  // ponto, para o usuário conferir o local antes de publicar.
   const createDraft = useCallback((coords: LatLng) => {
     const map = mapRef.current
     if (map) {
-      const center = map.getCenter()
-      draftViewRef.current = {
-        center: { lat: center.lat, lng: center.lng },
-        zoom: map.getZoom(),
-      }
+      map.flyTo([coords.lat, coords.lng], Math.max(map.getZoom(), 15), {
+        duration: 0.8,
+      })
     }
     setDraft(coords)
   }, [])
 
-  // Cancela o formulário do novo aviso e restaura a vista do mapa de antes
-  // do rascunho. Se o mapa nunca perdeu a vista, o flyTo é inofensivo
-  // (mesmo centro e zoom); se perdeu, o zoom do ponto é recuperado.
+  // Cancela o formulário do novo aviso. O mapa fica no ponto escolhido:
+  // voltar à vista anterior ao rascunho era a regressão — o mapa nunca
+  // voava até o ponto, e o cancelamento o devolvia ativamente para a vista
+  // geral do DF (zoom 12).
   const cancelDraft = useCallback(() => {
     setDraft(null)
     setAdding(false)
-    const savedView = draftViewRef.current
-    draftViewRef.current = null
-    if (savedView && mapRef.current) {
-      mapRef.current.flyTo(
-        [savedView.center.lat, savedView.center.lng],
-        savedView.zoom,
-        { duration: 0.8 },
-      )
-    }
   }, [])
 
   const selectReport = (id: string) => {
@@ -496,9 +483,8 @@ export default function App() {
 
     setDraft(null)
     setAdding(false)
-    // Rascunho consumido: não há vista a restaurar (o mapa já voa para o
-    // aviso publicado via MapController).
-    draftViewRef.current = null
+    // Rascunho consumido: o mapa já voa para o aviso publicado via
+    // MapController.
   }
 
   // Gate: exige login para votar
