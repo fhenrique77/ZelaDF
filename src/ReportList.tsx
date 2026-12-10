@@ -180,8 +180,9 @@ export function ReportList({
                 </p>
               )}
               <p>
-                Nenhum aviso com esses filtros. Seja o primeiro a reportar um
-                problema nesta área.
+                {showMyReports
+                  ? 'Você ainda não tem avisos nesta área do mapa.'
+                  : 'Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.'}
               </p>
               {onNewReport && (
                 <button
