@@ -33,6 +33,9 @@ const mocks = vi.hoisted(() => ({
       getEast: () => -47,
     }),
   },
+  mapClick: null as
+    | ((e: { latlng: { lat: number; lng: number } }) => void)
+    | null,
 }))
 
 vi.mock("react-leaflet", () => ({
@@ -57,7 +60,14 @@ vi.mock("react-leaflet", () => ({
   TileLayer: () => null,
   Marker: () => null,
   useMap: () => mocks.map,
-  useMapEvents: () => mocks.map,
+  useMapEvents: (events: {
+    click?: (e: { latlng: { lat: number; lng: number } }) => void
+  }) => {
+    // Guarda o clique do MapController para o teste do toque no mapa;
+    // o observador de viewport não registra clique e não sobrescreve.
+    if (events.click) mocks.mapClick = events.click
+    return mocks.map
+  },
 }))
 vi.mock("leaflet", () => ({ default: { divIcon: vi.fn() } }))
 vi.mock("./auth/AuthProvider", () => ({
@@ -720,24 +730,53 @@ describe("marcar local por coordenadas", () => {
     expect(container.textContent).toContain("-15.7939, -47.8828")
   })
 
-  it("restaura a vista do mapa ao cancelar o formulário", async () => {
+  it("leva o mapa ao ponto digitado e o mantém lá ao cancelar o formulário", async () => {
     const { lat, lng } = await openCoordsForm()
     await act(async () => {
       setInputValue(lat, "-15.7939")
       setInputValue(lng, "-47.8828")
     })
+    mocks.map.flyTo.mockClear()
     await click(button("Usar estas coordenadas"))
 
     expect(container.textContent).toContain("Novo aviso")
     expect(container.textContent).toContain("Publicar aviso")
+    // O mapa voa até o ponto digitado (zoom 15, sem afastar o zoom atual)
+    // em vez de ficar na vista geral do DF.
+    expect(mocks.map.flyTo).toHaveBeenCalledTimes(1)
+    expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.7939, -47.8828], 15, {
+      duration: 0.8,
+    })
+
+    // Cancelar só fecha o formulário: nenhum voo de volta à vista geral.
+    mocks.map.flyTo.mockClear()
+    await click(button("Cancelar"))
+
+    expect(mocks.map.flyTo).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain("Publicar aviso")
+  })
+
+  it("leva o mapa ao ponto tocado e o mantém lá ao cancelar o formulário", async () => {
+    await render()
+    await click(button("Novo aviso"))
+    expect(mocks.mapClick).not.toBeNull()
+
+    mocks.map.flyTo.mockClear()
+    await act(async () => {
+      mocks.mapClick!({ latlng: { lat: -15.8, lng: -47.9 } })
+    })
+
+    expect(container.textContent).toContain("Novo aviso")
+    expect(container.textContent).toContain("Publicar aviso")
+    expect(mocks.map.flyTo).toHaveBeenCalledTimes(1)
+    expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.8, -47.9], 15, {
+      duration: 0.8,
+    })
 
     mocks.map.flyTo.mockClear()
     await click(button("Cancelar"))
 
-    expect(mocks.map.flyTo).toHaveBeenCalledTimes(1)
-    expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.79, -47.88], 12, {
-      duration: 0.8,
-    })
+    expect(mocks.map.flyTo).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain("Publicar aviso")
   })
 
