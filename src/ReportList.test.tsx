@@ -145,6 +145,65 @@ describe("ReportList: erro de carregamento vs lista vazia", () => {
   })
 })
 
+describe("ReportList: filtro Meus avisos com lista vazia", () => {
+  it("mostra mensagem específica quando o filtro Meus avisos está ativo e não há avisos", async () => {
+    await renderList({ showMyReports: true, onToggleMyReports: vi.fn() })
+
+    expect(container.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+    expect(container.textContent).not.toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+  })
+
+  it("mantém o botão Novo aviso no vazio do filtro Meus avisos", async () => {
+    const onNewReport = vi.fn()
+    await renderList({ showMyReports: true, onNewReport })
+
+    expect(container.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+    await act(async () => button("Novo aviso").click())
+    expect(onNewReport).toHaveBeenCalledTimes(1)
+  })
+
+  it("mantém a mensagem genérica quando o filtro Meus avisos está inativo", async () => {
+    await renderList({ showMyReports: false, onToggleMyReports: vi.fn() })
+
+    expect(container.textContent).toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+    expect(container.textContent).not.toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+  })
+
+  it("não mostra a mensagem de Meus avisos quando há avisos", async () => {
+    await renderList({ reports: [reportA], showMyReports: true })
+
+    expect(container.textContent).toContain(reportA.title)
+    expect(container.textContent).not.toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+  })
+
+  it("mostra o erro, e não a mensagem de Meus avisos, quando há erro de carregamento", async () => {
+    await renderList({
+      showMyReports: true,
+      loadError: "Não foi possível carregar os avisos. Tente novamente.",
+      onRetry: vi.fn(),
+    })
+
+    expect(container.textContent).toContain(
+      "Não foi possível carregar os avisos. Tente novamente.",
+    )
+    expect(container.textContent).not.toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+  })
+})
+
 describe("ReportList: rodapé", () => {
   it("exibe os telefones de emergência com espaço após os dois-pontos", async () => {
     await renderList()
