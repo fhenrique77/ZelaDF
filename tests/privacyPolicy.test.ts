@@ -26,7 +26,9 @@ describe("public privacy notice", () => {
   })
 
   it("describes the deletion request as registered in the app", () => {
-    expect(policy).toContain("O registro do pedido é feito no aplicativo")
+    expect(policy).toContain(
+      "O registro do pedido é feito no aplicativo ZelaDF, no navegador ou no Android",
+    )
     expect(policy).toContain("processada manualmente pelo responsável")
   })
 
@@ -34,7 +36,7 @@ describe("public privacy notice", () => {
     expect(policy).not.toContain("ainda depende de validação operacional")
     expect(policy).not.toContain("antes do lançamento")
     expect(policy).toContain(
-      "O pedido de exclusão já pode ser registrado no aplicativo",
+      "O pedido de exclusão já pode ser registrado no aplicativo ZelaDF, no navegador ou no Android",
     )
   })
 })
@@ -55,5 +57,18 @@ describe("public account-deletion page", () => {
       "isso limita o acompanhamento posterior, não o registro do pedido",
     )
     expect(page).toContain("O canal para quem perdeu acesso à conta ainda não foi definido")
+  })
+})
+
+describe("public community terms", () => {
+  const terms = read("public/terms.html")
+
+  it("does not promise a support channel the privacy policy says is undefined", () => {
+    expect(terms).not.toContain("e o canal de atendimento")
+    expect(terms).toContain(
+      "o responsável e o canal operacional de suporte e privacidade ainda não estão definidos",
+    )
+    expect(terms).toContain("não há e-mail operacional confirmado para atendimento")
+    expect(terms).toContain("Versão de 13 de setembro de 2026")
   })
 })
