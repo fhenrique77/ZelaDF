@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import httpx
 import rate_limit
+from request_boundary import RequestBoundary
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -94,6 +95,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ZelaDF API", lifespan=lifespan)
+# Inside request_context and CORS: preserve error envelope, request ID and headers.
+app.add_middleware(RequestBoundary, max_body=MAX_JSON_BODY)
 def logged_client_build(request: Request):
     supplied = request.headers.get("X-ZelaDF-Client", "")
     configured = os.getenv("API_KNOWN_CLIENT_BUILDS", "").split(",")[:20]
@@ -109,22 +112,13 @@ def logged_method(request: Request):
 async def request_context(request: Request, call_next):
     request.state.request_id = str(uuid.uuid4())
     start = time.monotonic()
-    product_body = (
-        request.method in ("POST", "PUT", "PATCH") and (
-            request.url.path.startswith("/api/v1/reports")
-            or request.url.path.startswith("/api/v1/me/community-terms")
-            or request.url.path.startswith("/api/v1/operator/reports")
-        )
-    ) or (request.method == "DELETE" and request.url.path == "/api/v1/me/author-blocks")
     try:
         if request.url.path.startswith("/api/v1/") and request.method != "OPTIONS":
             await enforce_rate_limit(request)
     except ApiFailure as exc:
         response = error_response(request, exc)
     else:
-        if product_body and len(await request.body()) > MAX_JSON_BODY:
-            response = error_response(request, ApiFailure(413, "body_too_large", "Dados excedem o limite permitido."))
-        elif len(request.url.query) > MAX_QUERY_LENGTH:
+        if len(request.scope.get("query_string", b"")) > MAX_QUERY_LENGTH:
             response = error_response(request, ApiFailure(400, "invalid_query", "Consulta inválida."))
         else:
             try:
@@ -183,11 +177,14 @@ async def ready(request: Request):
 
 
 def bearer(request: Request):
-    header = request.headers.get("Authorization", "")
-    if not header:
+    headers = request.headers.getlist("Authorization")
+    if not headers:
         return None
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token or " " in token:
+    if len(headers) != 1:
+        raise ApiFailure(401, "unauthorized", "Sessão inválida.")
+    scheme, _, token = headers[0].partition(" ")
+    if (scheme.lower() != "bearer" or not token or len(token) > 8192
+            or not token.isascii() or any(ord(ch) <= 32 or ord(ch) == 127 for ch in token)):
         raise ApiFailure(401, "unauthorized", "Sessão inválida.")
     return token
 
@@ -320,6 +317,8 @@ async def my_reports(request: Request, token: str = Depends(required_identity)):
 
 @app.get("/api/v1/reports/{report_id}")
 async def report_detail(report_id: str, request: Request, token: str | None = Depends(optional_identity)):
+    if request.url.query:
+        raise ApiFailure(400, "invalid_query", "Consulta inválida.")
     try:
         report_id = str(uuid.UUID(report_id))
     except ValueError as exc:
@@ -393,8 +392,8 @@ class ReportCreate(BaseModel):
     description: str = ""
     ra: str
     address: str
-    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
-    lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False, strict=True)
+    lng: float = Field(ge=-180, le=180, allow_inf_nan=False, strict=True)
     photoPath: str | None = None
 
 

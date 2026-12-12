@@ -33,3 +33,8 @@ Migration e contratos versionados; ensaio SQL com rollback aprovado. Limite inic
 ## Etapa 3 — rate limiting distribuído
 
 CI da etapa 2 aprovado. Implementação da etapa 3 preparada na mesma branch, em commit independente. PostgreSQL compartilha contadores por IP e conta; limite fixo, HMAC, privilégio restrito, 429 e Retry-After. A flag permanece desligada, credenciais não provisionadas. Ensaio SQL em staging com rollback; CI e concorrência real ainda pendentes. Não usar a chave service_role nem ativar a flag em produção até validar a conexão e os portões do banco.
+
+
+## Etapa 4 — validação de requisições
+
+CI da etapa 3 aprovado nos workflows web/database e backend do commit 47cf8dd. Nova barreira ASGI no FastAPI lê até 64 KiB, valida comprimento e tipo de corpo, preserva CORS/ID de requisição e bloqueia payload em rotas que não aceitam corpo. Limite de query em bytes, Authorization sem duplicidade/controles e coordenadas numéricas estritas. Contratos e testes de regressão versionados. CI da etapa 4 e smoke hospedado pendentes; sem alteração de banco ou deploy. Upload direto ao Storage não passa pela API; etapa 5 deve contemplar esse caminho.

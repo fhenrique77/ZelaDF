@@ -1,0 +1,109 @@
+"""Bound request buffering before routing; never log or echo request data."""
+import re
+
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+
+
+_JSON_TYPE = re.compile(r"application/(?:json|[a-z0-9!#$&^_.+-]+\+json)", re.I)
+
+
+def accepts_body(method, path):
+    if method not in ("POST", "PUT", "PATCH"):
+        return False
+    path = path.rstrip("/")
+    return not (
+        path == "/api/v1/me/deletion-requests"
+        or path.endswith("/author-block")
+    )
+
+
+class RequestBoundary:
+    def __init__(self, app, max_body):
+        self.app = app
+        self.max_body = max_body
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] != "http" or
+                not scope.get("path", "").startswith("/api/v1/") or
+                scope.get("method") == "OPTIONS"):
+            await self.app(scope, receive, send)
+            return
+
+        async def reject(status, code, message):
+            response = JSONResponse(status_code=status, content={"error": {
+                "code": code, "message": message,
+                "requestId": scope.get("state", {}).get("request_id"),
+            }})
+            await response(scope, receive, send)
+
+        headers = Headers(scope=scope)
+        lengths = headers.getlist("content-length")
+        declared = None
+        invalid = (400, "invalid_request", "Solicitação inválida.")
+        too_large = (413, "body_too_large", "Dados excedem o limite permitido.")
+        unsupported = (415, "unsupported_media_type", "Formato de dados não suportado.")
+        no_body = (400, "invalid_request", "A solicitação não aceita dados adicionais.")
+        if len(lengths) > 1 or (lengths and "transfer-encoding" in headers):
+            await reject(*invalid)
+            return
+        if lengths:
+            value = lengths[0]
+            if not value or len(value) > 20 or not value.isascii() or not value.isdecimal():
+                await reject(*invalid)
+                return
+            declared = int(value)
+            if declared > self.max_body:
+                await reject(*too_large)
+                return
+        encodings = headers.getlist("content-encoding")
+        if len(encodings) > 1 or (encodings and encodings[0].strip().lower() != "identity"):
+            await reject(*unsupported)
+            return
+        permits = accepts_body(scope["method"], scope["path"])
+        if not permits and declared:
+            await reject(*no_body)
+            return
+        types = headers.getlist("content-type")
+        if len(types) > 1:
+            await reject(*invalid)
+            return
+
+        # Read only up to the budget, including requests without Content-Length.
+        # The platform may already buffer an individual ASGI event; never join
+        # an oversized event into a second unbounded allocation.
+        data = bytearray()
+        while True:
+            event = await receive()
+            if event["type"] == "http.disconnect":
+                await reject(*invalid)
+                return
+            chunk = event.get("body", b"")
+            if len(chunk) > self.max_body - len(data):
+                await reject(*too_large)
+                return
+            if chunk and not permits:
+                await reject(*no_body)
+                return
+            data.extend(chunk)
+            if not event.get("more_body", False):
+                break
+        if declared is not None and declared != len(data):
+            await reject(*invalid)
+            return
+        if data and (not types or not _JSON_TYPE.fullmatch(types[0].split(";", 1)[0].strip())):
+            await reject(*unsupported)
+            return
+
+        # Replay exactly the bounded body to FastAPI, preserving disconnect
+        # behavior after it has been consumed by the downstream Request.
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": bytes(data), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
