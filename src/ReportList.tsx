@@ -48,6 +48,7 @@ export function ReportList({
   onRetry?: () => void
   onNewReport?: () => void
 }) {
+  const hasActiveFilter = activeCats.size > 0 || statusFilter !== 'todos'
   return (
     <div className="flex min-h-0 flex-col">
       <div className="sticky top-0 z-10 border-b border-line bg-paper/95 px-5 py-4 backdrop-blur">
@@ -182,7 +183,9 @@ export function ReportList({
               <p>
                 {showMyReports
                   ? 'Você ainda não tem avisos nesta área do mapa.'
-                  : 'Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.'}
+                  : hasActiveFilter
+                    ? 'Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.'
+                    : 'Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área.'}
               </p>
               {onNewReport && (
                 <button

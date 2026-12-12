@@ -102,8 +102,9 @@ describe("ReportList: erro de carregamento vs lista vazia", () => {
 
     expect(container.querySelector('[role="alert"]')).toBeNull()
     expect(container.textContent).toContain(
-      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+      "Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área.",
     )
+    expect(container.textContent).not.toContain("com esses filtros")
     await act(async () => button("Novo aviso").click())
     expect(onNewReport).toHaveBeenCalledTimes(1)
   })
@@ -168,12 +169,13 @@ describe("ReportList: filtro Meus avisos com lista vazia", () => {
     expect(onNewReport).toHaveBeenCalledTimes(1)
   })
 
-  it("mantém a mensagem genérica quando o filtro Meus avisos está inativo", async () => {
+  it("mostra a mensagem sem filtros quando Meus avisos e os demais filtros estão inativos", async () => {
     await renderList({ showMyReports: false, onToggleMyReports: vi.fn() })
 
     expect(container.textContent).toContain(
-      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+      "Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área.",
     )
+    expect(container.textContent).not.toContain("com esses filtros")
     expect(container.textContent).not.toContain(
       "Você ainda não tem avisos nesta área do mapa.",
     )
@@ -201,6 +203,40 @@ describe("ReportList: filtro Meus avisos com lista vazia", () => {
     expect(container.textContent).not.toContain(
       "Você ainda não tem avisos nesta área do mapa.",
     )
+  })
+})
+
+describe("ReportList: texto do vazio conforme filtros ativos", () => {
+  it("mantém a menção a filtros quando há filtro de tipo ativo", async () => {
+    await renderList({ activeCats: new Set(["buraco"]) })
+
+    expect(container.textContent).toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+    expect(container.textContent).not.toContain("Nenhum aviso nesta área ainda.")
+  })
+
+  it("mantém a menção a filtros quando há filtro de status ativo", async () => {
+    await renderList({ statusFilter: "aberto" })
+
+    expect(container.textContent).toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+    expect(container.textContent).not.toContain("Nenhum aviso nesta área ainda.")
+  })
+
+  it("prioriza a mensagem de Meus avisos mesmo com outro filtro ativo", async () => {
+    await renderList({
+      showMyReports: true,
+      activeCats: new Set(["buraco"]),
+      statusFilter: "aberto",
+    })
+
+    expect(container.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+    expect(container.textContent).not.toContain("com esses filtros")
+    expect(container.textContent).not.toContain("Nenhum aviso nesta área ainda.")
   })
 })
 
