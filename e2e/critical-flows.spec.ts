@@ -225,7 +225,9 @@ test("criação valida consentimento e foto, envia apenas campos públicos", asy
   await form.getByRole("textbox", { name: /Região adm\./ }).fill("Asa Sul")
   await form.getByRole("textbox", { name: /Endereço/ }).fill("Endereço de teste")
   await expect(form.getByRole("status")).toContainText("aceite das regras")
-  await form.getByRole("button", { name: "Publicar aviso" }).click()
+  await expect(form.getByRole("button", { name: "Publicar aviso" })).toBeDisabled()
+  // Even a programmatic submit must enforce consent independently of the button.
+  await form.dispatchEvent("submit")
   await expect(form.getByRole("alert")).toContainText("aceita as Regras")
   expect(backend.count("/rest/v1/reports", "POST")).toBe(0)
   const fileInput = form.locator("input[type=file]:not([capture])")
@@ -243,6 +245,7 @@ test("criação valida consentimento e foto, envia apenas campos públicos", asy
   })
   await expect(form.getByAltText("Prévia", { exact: true })).toBeVisible()
   await form.getByRole("checkbox").check()
+  await expect(form.getByRole("button", { name: "Publicar aviso" })).toBeEnabled()
   backend.failSafety = true
   await form.getByRole("button", { name: "Publicar aviso" }).click()
   await expect(form.getByRole("alert")).toContainText("Não foi possível")
