@@ -129,3 +129,6 @@ Falhas parciais deixam o estágio `frozen` ou `database_done` para retomada segu
 
 
 **Rate limiting da API (preparado, desligado):** tabela privada com HMAC de IP (IPv6 /64) ou identidade autenticada, escopo, minuto e contagem; sem IP bruto, conteúdo ou token. HMAC é pseudonimização, não anonimização. A janela expira logicamente em um minuto; limpeza oportunista remove lotes vencidos durante tráfego. Definir limpeza periódica e retenção de contas inativas antes da ativação. Segredo HMAC somente no servidor, separado da credencial PostgreSQL restrita.
+
+
+**Sanitização de fotos (preparada):** novo endpoint mantém bytes originais apenas na memória do servidor, reencoda os pixels e armazena JPEG limpo; metadados EXIF/GPS e perfis originais não são copiados. Atestação privada contém caminho, UUID Auth, ID e versão de objeto, hash SHA-256 da entrada e timestamp; hash é dado pseudonimizado, não anonimização. Exclusão Auth remove atestações em cascade; inventariar/limpar atestações órfãs e validar executor. Flags desligadas, fotos legadas e uploads diretos ainda não integralmente protegidos. Nenhuma nova credencial ou alteração permanente de ambiente nesta etapa.

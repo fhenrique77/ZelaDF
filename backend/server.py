@@ -1,5 +1,6 @@
 """ZelaDF API. Supabase remains the authorization boundary for data."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -16,6 +17,7 @@ from urllib.parse import urlparse
 
 import httpx
 import rate_limit
+import photo_sanitizer
 from request_boundary import RequestBoundary
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -452,6 +454,18 @@ async def ensure_owned_photo(request: Request, token: str, path: str, current_re
     if folder != actor or separator != "/" or not PHOTO_NAME.fullmatch(filename):
         raise ApiFailure(422, "invalid_photo", "Foto inválida.")
     extension = filename.rsplit(".", 1)[1]
+    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true":
+        try:
+            if not await photo_sanitizer.has_attestation(path, actor):
+                raise ApiFailure(422, "invalid_photo", "Foto precisa ser validada.")
+        except photo_sanitizer.PhotoStoreUnavailable as exc:
+            raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+        if check_association:
+            linked = await data_request(request, "GET", "reports", token,
+                params={"select": "id", "photo_url": f"eq.{photo_url(path)}", "limit": "2"})
+            if any(row.get("id") != current_report_id for row in linked):
+                raise ApiFailure(409, "photo_in_use", "Foto já associada a outro aviso.")
+        return photo_url(path)
     url, key = settings()
     headers = {"apikey": key, "Authorization": f"Bearer {token}"}
     try:
@@ -599,6 +613,55 @@ async def owned_report(request: Request, token: str, report_id: str):
     if not any(row.get("report_id") == report_id for row in owner_rows):
         raise ApiFailure(403, "access_denied", "Operação não permitida.")
     return rows[0]
+
+
+@app.post("/api/v1/photos/{file_id}")
+async def upload_sanitized_photo(file_id: str, request: Request,
+                                 token: str = Depends(required_identity)):
+    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") != "true":
+        raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+    if request.url.query:
+        raise ApiFailure(400, "invalid_query", "Consulta inválida.")
+    file_id = report_uuid(file_id)
+    actor = request.state.user_id
+    path = f"{actor}/{file_id}.jpg"
+    raw = await request.body()
+    media = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        if await photo_sanitizer.has_attestation(path, actor, digest):
+            return {"photoPath": path}
+        encoded = await asyncio.to_thread(photo_sanitizer.sanitize, raw, media)
+        url, key = settings()
+        response = await request.app.state.http.post(
+            f"{url}/storage/v1/object/{PHOTO_BUCKET}/{path}",
+            headers={"apikey": key, "Authorization": f"Bearer {token}",
+                     "Content-Type": "image/jpeg", "x-upsert": "false"},
+            content=encoded,
+        )
+        if response.status_code == 429:
+            raise ApiFailure(429, "rate_limited", "Limite de fotos atingido.")
+        if response.status_code in (400, 409):
+            # Never attest an existing object based on metadata or a duplicate response.
+            if await photo_sanitizer.has_attestation(path, actor, digest):
+                return {"photoPath": path}
+            raise ApiFailure(409, "conflict", "Envio em conflito. Selecione a foto novamente.")
+        if response.status_code not in (200, 201):
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+        try:
+            receipt = response.json()
+            object_id = str(uuid.UUID(receipt["Id"]))
+            if receipt["Key"] != f"{PHOTO_BUCKET}/{path}":
+                raise ValueError("wrong key")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.") from exc
+        if not await photo_sanitizer.attest(path, actor, object_id, digest):
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+        return {"photoPath": path}
+    except photo_sanitizer.InvalidPhoto as exc:
+        raise ApiFailure(422, "invalid_photo", "Foto inválida.") from exc
+    except photo_sanitizer.PhotoStoreUnavailable as exc:
+        raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.") from exc
 
 
 @app.post("/api/v1/reports")

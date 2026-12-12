@@ -1,6 +1,7 @@
 import type { CategoryId, Report } from "../data"
 import { photoExtension } from "./reportValidation"
 import { prepareReportPhoto } from "./reportPhoto"
+import { useSanitizedPhotoApi, uploadSanitizedPhoto } from "./reportPhotoApi"
 import { ReportServiceError } from "./reportService"
 import { supabase } from "./supabaseClient"
 import { apiClientIdentityHeader } from "./apiClientIdentity"
@@ -73,6 +74,7 @@ function parseReport(value: unknown, operation: "create" | "update"): Report {
 async function uploadPhoto(file: File, actor: string, fileId: string): Promise<string> {
   if (!supabase) throw new ReportServiceError("photo_upload", "O envio da foto não está disponível.")
   const preparedPhoto = await prepareReportPhoto(file)
+  if (useSanitizedPhotoApi()) return uploadSanitizedPhoto(preparedPhoto, actor, fileId)
   const path = `${actor}/${fileId}.${photoExtension(preparedPhoto.type)}`
   const bucket = supabase.storage.from("report-photos")
   const { error } = await bucket.upload(path, preparedPhoto, { contentType: preparedPhoto.type, upsert: false })

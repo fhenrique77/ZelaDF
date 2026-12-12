@@ -2,3 +2,4 @@ fastapi==0.115.12
 httpx==0.28.1
 uvicorn==0.34.2
 psycopg[binary]==3.3.10
+Pillow==13.0.0

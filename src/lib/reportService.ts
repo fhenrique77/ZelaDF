@@ -14,6 +14,7 @@ import {
 } from "./reportValidation"
 import { validateStatusTransition } from "./reportStatus"
 import { prepareReportPhoto } from "./reportPhoto"
+import { useSanitizedPhotoApi, uploadSanitizedPhoto } from "./reportPhotoApi"
 import { fetchMyVotesViaApi, fetchReportsViaApi, useReportReadApi } from "./reportReadApi"
 import { createReportViaApi, deleteReportViaApi, updateReportViaApi, useReportWriteApi } from "./reportWriteApi"
 import { setReportVoteViaApi, useReportVoteApi } from "./reportVoteApi"
@@ -511,9 +512,12 @@ export async function createReport(
   if (normalizedInput.photoFile) {
     const preparedPhoto = await prepareReportPhoto(normalizedInput.photoFile)
     const ext = photoExtension(preparedPhoto.type)
-    const path = `${normalizedInput.authorId}/${crypto.randomUUID()}.${ext}`
+    const fileId = crypto.randomUUID()
+    const path = useSanitizedPhotoApi()
+      ? await uploadSanitizedPhoto(preparedPhoto, normalizedInput.authorId, fileId)
+      : `${normalizedInput.authorId}/${fileId}.${ext}`
 
-    const { error: uploadErr } = await supabase.storage
+    const { error: uploadErr } = useSanitizedPhotoApi() ? { error: null } : await supabase.storage
       .from(PHOTO_BUCKET)
       .upload(path, preparedPhoto, {
         contentType: preparedPhoto.type,
@@ -749,9 +753,12 @@ export async function updateReport(
   let newPhotoUrl = ""
   if (input.photoFile) {
     const preparedPhoto = await prepareReportPhoto(input.photoFile)
-    const path = `${input.authorId}/${crypto.randomUUID()}.${photoExtension(preparedPhoto.type)}`
+    const fileId = crypto.randomUUID()
+    const path = useSanitizedPhotoApi()
+      ? await uploadSanitizedPhoto(preparedPhoto, input.authorId, fileId)
+      : `${input.authorId}/${fileId}.${photoExtension(preparedPhoto.type)}`
     const bucket = supabase.storage.from(PHOTO_BUCKET)
-    const { error: uploadError } = await bucket.upload(path, preparedPhoto, {
+    const { error: uploadError } = useSanitizedPhotoApi() ? { error: null } : await bucket.upload(path, preparedPhoto, {
       contentType: preparedPhoto.type,
       upsert: false,
     })

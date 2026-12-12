@@ -1,5 +1,8 @@
 """Bound request buffering before routing; never log or echo request data."""
+import os
 import re
+
+from photo_sanitizer import MAX_INPUT, FORMATS
 
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
@@ -38,6 +41,8 @@ class RequestBoundary:
             await response(scope, receive, send)
 
         headers = Headers(scope=scope)
+        photo_upload = (scope["method"] == "POST" and re.fullmatch(r"/api/v1/photos/[0-9a-fA-F-]{36}", scope["path"]) is not None)
+        budget = MAX_INPUT if photo_upload and os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true" else self.max_body
         lengths = headers.getlist("content-length")
         declared = None
         invalid = (400, "invalid_request", "Solicitação inválida.")
@@ -53,7 +58,7 @@ class RequestBoundary:
                 await reject(*invalid)
                 return
             declared = int(value)
-            if declared > self.max_body:
+            if declared > budget:
                 await reject(*too_large)
                 return
         encodings = headers.getlist("content-encoding")
@@ -79,7 +84,7 @@ class RequestBoundary:
                 await reject(*invalid)
                 return
             chunk = event.get("body", b"")
-            if len(chunk) > self.max_body - len(data):
+            if len(chunk) > budget - len(data):
                 await reject(*too_large)
                 return
             if chunk and not permits:
@@ -91,7 +96,8 @@ class RequestBoundary:
         if declared is not None and declared != len(data):
             await reject(*invalid)
             return
-        if data and (not types or not _JSON_TYPE.fullmatch(types[0].split(";", 1)[0].strip())):
+        media_type = types[0].split(";", 1)[0].strip().lower() if types else ""
+        if data and (media_type not in FORMATS if photo_upload else not _JSON_TYPE.fullmatch(media_type)):
             await reject(*unsupported)
             return
 

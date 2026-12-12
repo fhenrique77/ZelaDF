@@ -38,3 +38,8 @@ CI da etapa 2 aprovado. Implementação da etapa 3 preparada na mesma branch, em
 ## Etapa 4 — validação de requisições
 
 CI da etapa 3 aprovado nos workflows web/database e backend do commit 47cf8dd. Nova barreira ASGI no FastAPI lê até 64 KiB, valida comprimento e tipo de corpo, preserva CORS/ID de requisição e bloqueia payload em rotas que não aceitam corpo. Limite de query em bytes, Authorization sem duplicidade/controles e coordenadas numéricas estritas. Contratos e testes de regressão versionados. CI da etapa 4 e smoke hospedado pendentes; sem alteração de banco ou deploy. Upload direto ao Storage não passa pela API; etapa 5 deve contemplar esse caminho.
+
+
+## Etapa 5 — sanitização de imagens
+
+CI da etapa 4 aprovado (40da107). Endpoint autenticado de recodificação em memória, JPEG limpo, limite 4 MiB/25 MP, role de atestação restrito, proteção de associação/download e integração opcional web/Android. Contrato SQL com rollback em staging aprovado. Flags/gate desligados; migração não implantada. Upload direto ainda pode manter bytes privados sem atestação, mas não deve ser publicável quando gate ligado. Validar Storage real e legado antes de ativar; #46 permanece aberta. Sem uso de service_role na API.

@@ -119,3 +119,6 @@ O baseline remoto difere das onze migrations reconstruídas (inclusive push_toke
 
 
 **Defesa em profundidade — etapa 4 (código preparado):** limite incremental do corpo no FastAPI, validação de framing, tipo/codificação e rotas sem payload, cabeçalho Authorization não ambíguo, query em bytes e coordenadas estritas. Testes de regressão adicionados; CI e smoke em staging pendentes. Sem alterações remotas de banco ou publicação.
+
+
+**Defesa em profundidade — etapa 5:** CI da etapa 4 aprovado. Preparados recodificador Pillow, endpoint autenticado, integração opcional nos dois fluxos de upload, atestação privada e barreira de associação/download no banco, desativados por padrão. Contrato SQL em staging aprovado com rollback; CI e Storage HTTP real pendentes. Upload direto não atestado ainda pode ocupar bucket privado; não fecha ZDF-06 até rollout, validação e acervo legado.
