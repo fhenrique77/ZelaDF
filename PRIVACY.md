@@ -123,3 +123,6 @@ Falhas parciais deixam o estágio `frozen` ou `database_done` para retomada segu
 - [ ] Verificar em aparelho e ambiente remoto que logout e troca de conta removem/reatribuem tokens push; o ciclo local e os testes estáticos estão implementados.
 - [ ] Confirmar base legal, acesso e retenção dos motivos e histórico de status antes de provisionar operadores.
 - [ ] Revisar a política pública sempre que dados ou provedores mudarem.
+
+
+**Quota de votos (preparada):** eventos privados guardam UUID Auth e horário de alteração efetiva, sem conteúdo ou localização. Expiração por janela móvel de uma hora, limpeza na próxima alteração e exclusão em cascade com Auth. Contas inativas podem manter eventos vencidos até nova alteração/exclusão. Ainda sem implantação permanente; definir rotina de limpeza e verificar retenção antes de produção.

@@ -624,7 +624,7 @@ export async function setReportVote(
   if (error) {
     fail(
       "vote",
-      "Não foi possível atualizar sua confirmação.",
+      error.code === "PT429" ? "Limite de confirmações atingido. Aguarde antes de tentar novamente." : "Não foi possível atualizar sua confirmação.",
       "vote.set_failed",
       error,
     )

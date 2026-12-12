@@ -453,3 +453,11 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 - [x] Revisar quais artefatos gerados devem ser versionados; builds, backups, resultados de testes e arquivos pessoais da IDE ficam fora do primeiro commit Git.
 
 **Risco da alteração:** baixo.
+
+
+## Defesa em profundidade
+
+- [x] Registrar e reforçar regras gratuitas de firewall nos três projetos Vercel.
+- [x] Versionar quota de votos e contrato de regressão; ensaio SQL com rollback aprovado.
+- [ ] Validar CI, concorrência, HTTP 429 e promoção segura de quota; manter #47 aberta.
+- [ ] Executar etapas restantes do [plano](docs/PLANO_DEFESA_EM_PROFUNDIDADE.md).

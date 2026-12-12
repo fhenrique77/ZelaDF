@@ -110,3 +110,6 @@ Imagem de destaque 1024 × 500 e três capturas 1080 × 1920 estão em release/a
 Ainda faltam identidade e contato operacional, responsável/rotina de denúncias, ensaio completo de exclusão e fotos, rotação da credencial Firebase anterior, AAB assinado, testes nativos e requisitos da Play Console. O proprietário informou que ainda não possui os dados de contato/conta solicitados. Ver PLAY_STORE.md e release/ROLLOUT.md. Deploy Vercel concluído; nenhum envio à Play Console.
 
 O baseline remoto difere das onze migrations reconstruídas (inclusive push_tokens histórico). Os reparos não tornam seguro aplicar novamente as migrations antigas; capturar e reconciliar um baseline revisado antes de adotar db push.
+
+
+**Defesa em profundidade (12/12/2026):** regras gratuitas da Vercel reforçadas nos três projetos. Quota de votos preparada em nova migration e ensaiada em staging com rollback: limite, idempotência, contagem, isolamento, grants e expiração aprovados; CI e concorrência ainda pendentes. Produção não alterada. Ver [plano](docs/PLANO_DEFESA_EM_PROFUNDIDADE.md).

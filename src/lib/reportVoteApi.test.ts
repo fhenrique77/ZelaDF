@@ -53,6 +53,13 @@ describe("reportVoteApi", () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  it("reports the vote quota without direct fallback", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 429 }))
+    const { setReportVoteViaApi } = await import("./reportVoteApi")
+    await expect(setReportVoteViaApi("report-id", true)).rejects.toThrow("Limite de confirmações")
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it("requires a session and defaults the switch off", async () => {
     getSession.mockResolvedValue({ data: { session: null }, error: null })
     const { setReportVoteViaApi } = await import("./reportVoteApi")

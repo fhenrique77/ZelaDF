@@ -23,3 +23,8 @@ Rollback: remover apenas a segunda regra no painel Firewall do projeto pertinent
 Referências: [Vercel custom rules](https://vercel.com/docs/vercel-firewall/vercel-waf/custom-rules), [uso e preços](https://vercel.com/docs/vercel-firewall/vercel-waf/usage-and-pricing).
 
 A etapa 2 deve preservar o contrato `set_report_vote`, as travas de exclusão de conta e a contagem canônica. Não encerrar #47 até validar concorrência e proteção geral da API no ambiente pertinente.
+
+
+## Etapa 2 — quota de votos
+
+Migration e contratos versionados; ensaio SQL com rollback aprovado. Limite inicial de 60 mudanças reais por conta/hora; repetições idempotentes não consomem quota. A restrição também alcança a retirada do voto após esgotamento. Preserva contador canônico e autorização do banco. Não implantada permanentemente; testar concorrência e CI antes da promoção. A tabela privada retém apenas identidade e horário; os eventos expirados são removidos na próxima mudança da conta ou em cascade na exclusão Auth. Planejar limpeza de contas inativas.
