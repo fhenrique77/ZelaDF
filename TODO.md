@@ -453,3 +453,24 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 - [x] Revisar quais artefatos gerados devem ser versionados; builds, backups, resultados de testes e arquivos pessoais da IDE ficam fora do primeiro commit Git.
 
 **Risco da alteração:** baixo.
+
+
+## Defesa em profundidade
+
+- [x] Registrar e reforçar regras gratuitas de firewall nos três projetos Vercel.
+- [x] Versionar quota de votos e contrato de regressão; ensaio SQL com rollback aprovado.
+- [ ] Validar CI, concorrência, HTTP 429 e promoção segura de quota; manter #47 aberta.
+- [ ] Executar etapas restantes do [plano](docs/PLANO_DEFESA_EM_PROFUNDIDADE.md).
+
+- [x] Preparar rate limiting distribuído de API com testes e migration isolada.
+- [x] CI da etapa 3 aprovado (47cf8dd).
+- [ ] Validar concorrência real, capacidade do pooler e configurar login/segredos restritos; testar staging antes de ativar. Configurar limpeza periódica e rever limites/NAT.
+
+- [x] Implementar validação de requisições em uma fronteira ASGI limitada, com regressões de protocolo e tipos.
+- [ ] Confirmar CI e smoke em staging, incluindo CORS, clientes web/Android e limites de payload.
+
+- [x] Preparar sanitizador de servidor e atestação por identidade/versão de Storage, com integração opcional dos clientes.
+- [ ] Validar CI, resposta real do Storage, imutabilidade de objeto, assinatura/cache, concorrência, credencial restrita, limpeza e transição de legado; habilitar somente em staging coordenado e manter #46 aberta até validação de produção.
+
+- [x] Preparar Turnstile opcional com token de uso único, renovação, CSP restrita e testes.
+- [ ] Criar widget Cloudflare, configurar sitekey/secret em staging e verificar OTP, cadastro, login, Google e WebView Android antes de habilitar em produção. Validar clientes legados e rollback.

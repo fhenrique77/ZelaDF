@@ -1,5 +1,6 @@
 """ZelaDF API. Supabase remains the authorization boundary for data."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -15,6 +16,9 @@ from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
+import rate_limit
+import photo_sanitizer
+from request_boundary import RequestBoundary
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -51,6 +55,25 @@ class ApiFailure(Exception):
         self.status = status
         self.code = code
         self.message = message
+        self.retry_after = None
+
+
+async def enforce_rate_limit(request: Request, account: str | None = None):
+    mode = os.getenv("API_RATE_LIMIT_ENABLED", "false")
+    if mode == "false":
+        return
+    try:
+        if mode != "true":
+            raise rate_limit.LimitUnavailable()
+        scope = "ip" if account is None else ("account_read" if request.method in ("GET", "HEAD") else "account_write")
+        subject = rate_limit.client_subject(request) if account is None else account
+        retry = await rate_limit.consume(scope, subject)
+    except rate_limit.LimitUnavailable as exc:
+        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+    if retry:
+        error = ApiFailure(429, "rate_limited", "Limite de requisições atingido. Aguarde antes de tentar novamente.")
+        error.retry_after = retry
+        raise error
 
 
 def settings():
@@ -74,6 +97,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ZelaDF API", lifespan=lifespan)
+# Inside request_context and CORS: preserve error envelope, request ID and headers.
+app.add_middleware(RequestBoundary, max_body=MAX_JSON_BODY)
 def logged_client_build(request: Request):
     supplied = request.headers.get("X-ZelaDF-Client", "")
     configured = os.getenv("API_KNOWN_CLIENT_BUILDS", "").split(",")[:20]
@@ -89,28 +114,25 @@ def logged_method(request: Request):
 async def request_context(request: Request, call_next):
     request.state.request_id = str(uuid.uuid4())
     start = time.monotonic()
-    product_body = (
-        request.method in ("POST", "PUT", "PATCH") and (
-            request.url.path.startswith("/api/v1/reports")
-            or request.url.path.startswith("/api/v1/me/community-terms")
-            or request.url.path.startswith("/api/v1/operator/reports")
-        )
-    ) or (request.method == "DELETE" and request.url.path == "/api/v1/me/author-blocks")
-    if product_body and len(await request.body()) > MAX_JSON_BODY:
-        response = error_response(request, ApiFailure(413, "body_too_large", "Dados excedem o limite permitido."))
-    elif len(request.url.query) > MAX_QUERY_LENGTH:
-        response = error_response(request, ApiFailure(400, "invalid_query", "Consulta inválida."))
+    try:
+        if request.url.path.startswith("/api/v1/") and request.method != "OPTIONS":
+            await enforce_rate_limit(request)
+    except ApiFailure as exc:
+        response = error_response(request, exc)
     else:
-        try:
-            response = await call_next(request)
-        except ApiFailure as exc:
-            response = error_response(request, exc)
-        except httpx.HTTPError:
-            response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
-        except Exception:
-            # Exception messages can contain upstream URLs, headers or user data.
-            log.error("unhandled_api_failure")
-            response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
+        if len(request.scope.get("query_string", b"")) > MAX_QUERY_LENGTH:
+            response = error_response(request, ApiFailure(400, "invalid_query", "Consulta inválida."))
+        else:
+            try:
+                response = await call_next(request)
+            except ApiFailure as exc:
+                response = error_response(request, exc)
+            except httpx.HTTPError:
+                response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
+            except Exception:
+                # Exception messages can contain upstream URLs, headers or user data.
+                log.error("unhandled_api_failure")
+                response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
     response.headers["X-Request-ID"] = request.state.request_id
     # Reads can include ownership, private votes and account-specific visibility.
     if request.url.path.startswith("/api/v1/"):
@@ -126,7 +148,8 @@ if origins:
 
 
 def error_response(request: Request, error: ApiFailure):
-    return JSONResponse(status_code=error.status, content={"error": {"code": error.code, "message": error.message, "requestId": request.state.request_id}})
+    headers = {"Retry-After": str(error.retry_after)} if error.retry_after is not None else None
+    return JSONResponse(status_code=error.status, content={"error": {"code": error.code, "message": error.message, "requestId": request.state.request_id}}, headers=headers)
 
 
 @app.exception_handler(RequestValidationError)
@@ -156,11 +179,14 @@ async def ready(request: Request):
 
 
 def bearer(request: Request):
-    header = request.headers.get("Authorization", "")
-    if not header:
+    headers = request.headers.getlist("Authorization")
+    if not headers:
         return None
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token or " " in token:
+    if len(headers) != 1:
+        raise ApiFailure(401, "unauthorized", "Sessão inválida.")
+    scheme, _, token = headers[0].partition(" ")
+    if (scheme.lower() != "bearer" or not token or len(token) > 8192
+            or not token.isascii() or any(ord(ch) <= 32 or ord(ch) == 127 for ch in token)):
         raise ApiFailure(401, "unauthorized", "Sessão inválida.")
     return token
 
@@ -191,6 +217,7 @@ async def identity(request: Request, required: bool = False):
     except (IndexError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
         raise ApiFailure(401, "unauthorized", "Sessão inválida.") from exc
     request.state.user_id = sub
+    await enforce_rate_limit(request, sub)
     return token
 
 
@@ -292,6 +319,8 @@ async def my_reports(request: Request, token: str = Depends(required_identity)):
 
 @app.get("/api/v1/reports/{report_id}")
 async def report_detail(report_id: str, request: Request, token: str | None = Depends(optional_identity)):
+    if request.url.query:
+        raise ApiFailure(400, "invalid_query", "Consulta inválida.")
     try:
         report_id = str(uuid.UUID(report_id))
     except ValueError as exc:
@@ -365,8 +394,8 @@ class ReportCreate(BaseModel):
     description: str = ""
     ra: str
     address: str
-    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
-    lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False, strict=True)
+    lng: float = Field(ge=-180, le=180, allow_inf_nan=False, strict=True)
     photoPath: str | None = None
 
 
@@ -425,6 +454,18 @@ async def ensure_owned_photo(request: Request, token: str, path: str, current_re
     if folder != actor or separator != "/" or not PHOTO_NAME.fullmatch(filename):
         raise ApiFailure(422, "invalid_photo", "Foto inválida.")
     extension = filename.rsplit(".", 1)[1]
+    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true":
+        try:
+            if not await photo_sanitizer.has_attestation(path, actor):
+                raise ApiFailure(422, "invalid_photo", "Foto precisa ser validada.")
+        except photo_sanitizer.PhotoStoreUnavailable as exc:
+            raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+        if check_association:
+            linked = await data_request(request, "GET", "reports", token,
+                params={"select": "id", "photo_url": f"eq.{photo_url(path)}", "limit": "2"})
+            if any(row.get("id") != current_report_id for row in linked):
+                raise ApiFailure(409, "photo_in_use", "Foto já associada a outro aviso.")
+        return photo_url(path)
     url, key = settings()
     headers = {"apikey": key, "Authorization": f"Bearer {token}"}
     try:
@@ -540,7 +581,10 @@ async def write_rows(request: Request, method: str, path: str, token: str, *, bo
         if response.status_code == 401:
             raise ApiFailure(401, "unauthorized", "Sessão inválida.")
         if code == "PT429" or response.status_code == 429:
-            raise ApiFailure(429, "rate_limited", "Limite de publicações atingido. Aguarde antes de tentar novamente.")
+            message = ("Limite de confirmações atingido. Aguarde antes de tentar novamente."
+                       if path == "rpc/set_report_vote" else
+                       "Limite de publicações atingido. Aguarde antes de tentar novamente.")
+            raise ApiFailure(429, "rate_limited", message)
         if code == "23505":
             raise ApiFailure(409, "conflict", "Operação em conflito. Atualize os avisos.")
         if code == "P0002":
@@ -569,6 +613,55 @@ async def owned_report(request: Request, token: str, report_id: str):
     if not any(row.get("report_id") == report_id for row in owner_rows):
         raise ApiFailure(403, "access_denied", "Operação não permitida.")
     return rows[0]
+
+
+@app.post("/api/v1/photos/{file_id}")
+async def upload_sanitized_photo(file_id: str, request: Request,
+                                 token: str = Depends(required_identity)):
+    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") != "true":
+        raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+    if request.url.query:
+        raise ApiFailure(400, "invalid_query", "Consulta inválida.")
+    file_id = report_uuid(file_id)
+    actor = request.state.user_id
+    path = f"{actor}/{file_id}.jpg"
+    raw = await request.body()
+    media = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        if await photo_sanitizer.has_attestation(path, actor, digest):
+            return {"photoPath": path}
+        encoded = await asyncio.to_thread(photo_sanitizer.sanitize, raw, media)
+        url, key = settings()
+        response = await request.app.state.http.post(
+            f"{url}/storage/v1/object/{PHOTO_BUCKET}/{path}",
+            headers={"apikey": key, "Authorization": f"Bearer {token}",
+                     "Content-Type": "image/jpeg", "x-upsert": "false"},
+            content=encoded,
+        )
+        if response.status_code == 429:
+            raise ApiFailure(429, "rate_limited", "Limite de fotos atingido.")
+        if response.status_code in (400, 409):
+            # Never attest an existing object based on metadata or a duplicate response.
+            if await photo_sanitizer.has_attestation(path, actor, digest):
+                return {"photoPath": path}
+            raise ApiFailure(409, "conflict", "Envio em conflito. Selecione a foto novamente.")
+        if response.status_code not in (200, 201):
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+        try:
+            receipt = response.json()
+            object_id = str(uuid.UUID(receipt["Id"]))
+            if receipt["Key"] != f"{PHOTO_BUCKET}/{path}":
+                raise ValueError("wrong key")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.") from exc
+        if not await photo_sanitizer.attest(path, actor, object_id, digest):
+            raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+        return {"photoPath": path}
+    except photo_sanitizer.InvalidPhoto as exc:
+        raise ApiFailure(422, "invalid_photo", "Foto inválida.") from exc
+    except photo_sanitizer.PhotoStoreUnavailable as exc:
+        raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.") from exc
 
 
 @app.post("/api/v1/reports")

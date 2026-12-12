@@ -28,6 +28,7 @@ describe("reportWriteApi", () => {
   beforeEach(() => {
     vi.resetModules()
     vi.stubEnv("VITE_API_REPORT_WRITES_ENABLED", "true")
+    vi.stubEnv("VITE_API_PHOTO_SANITIZE_ENABLED", "false")
     vi.stubEnv("VITE_API_URL", "https://api.example.com")
     getSession.mockReset().mockResolvedValue({ data: { session: { access_token: "test-token", user: { id: actor } } }, error: null })
     upload.mockReset().mockResolvedValue({ error: null })
@@ -38,6 +39,27 @@ describe("reportWriteApi", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  })
+
+  it("uses only the server photo path when sanitization is enabled", async () => {
+    vi.stubEnv("VITE_API_PHOTO_SANITIZE_ENABLED", "true")
+    const file = new File(["jpeg"], "photo.jpg", { type: "image/jpeg" })
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ photoPath: `${actor}/${key}.jpg` }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ report: row, initialVoteFailed: false }) })
+    vi.stubGlobal("fetch", fetchMock)
+    const { createReportViaApi } = await import("./reportWriteApi")
+    await createReportViaApi({ ...input, photoFile: file })
+    expect(fetchMock.mock.calls[0][0]).toBe(`https://api.example.com/api/v1/photos/${key}`)
+    expect(upload).not.toHaveBeenCalled()
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).photoPath).toBe(`${actor}/${key}.jpg`)
+  })
+
+  it("does not fall back to direct uploads on failed validation", async () => {
+    vi.stubEnv("VITE_API_PHOTO_SANITIZE_ENABLED", "true")
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 422 }))
+    const { createReportViaApi } = await import("./reportWriteApi")
+    await expect(createReportViaApi({ ...input, photoFile: new File(["jpeg"], "photo.jpg", { type: "image/jpeg" }) })).rejects.toThrow("validar a foto")
+    expect(upload).not.toHaveBeenCalled()
   })
 
   it("sends only public fields and a stable key to the create endpoint", async () => {

@@ -26,19 +26,22 @@ type AuthCtx = {
   loading: boolean
   googleOAuthError: string | null
   signInWithGoogle: () => Promise<{ error: string | null }>
-  signInWithEmailOtp: (email: string) => Promise<{ error: string | null }>
+  signInWithEmailOtp: (email: string, captchaToken?: string) => Promise<{ error: string | null }>
   verifyEmailOtp: (
     email: string,
     token: string,
+    captchaToken?: string,
   ) => Promise<{ error: string | null }>
   signUpWithPhone: (
     phone: string,
     password: string,
     name?: string,
+    captchaToken?: string,
   ) => Promise<{ error: string | null }>
   signInWithPhone: (
     phone: string,
     password: string,
+    captchaToken?: string,
   ) => Promise<{ error: string | null }>
   updateDisplayName: (name: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
@@ -165,32 +168,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const signInWithEmailOtp = async (email: string): Promise<{
+  const signInWithEmailOtp = async (email: string, captchaToken?: string): Promise<{
     error: string | null
   }> => {
-    return authService.signInWithEmailOtp(email)
+    return authService.signInWithEmailOtp(email, captchaToken)
   }
 
-  const verifyEmailOtp = async (email: string, token: string): Promise<{
+  const verifyEmailOtp = async (email: string, token: string, captchaToken?: string): Promise<{
     error: string | null
   }> => {
-    return authService.verifyEmailOtp(email, token)
+    return authService.verifyEmailOtp(email, token, captchaToken)
   }
 
   const signUpWithPhone = async (
     phone: string,
     password: string,
     name?: string,
+    captchaToken?: string,
   ): Promise<{
     error: string | null
   }> => {
-    return authService.signUpWithPhone(phone, password, name)
+    return authService.signUpWithPhone(phone, password, name, captchaToken)
   }
 
-  const signInWithPhone = async (phone: string, password: string): Promise<{
+  const signInWithPhone = async (phone: string, password: string, captchaToken?: string): Promise<{
     error: string | null
   }> => {
-    return authService.signInWithPhone(phone, password)
+    return authService.signInWithPhone(phone, password, captchaToken)
   }
 
   const updateDisplayName = async (name: string): Promise<{

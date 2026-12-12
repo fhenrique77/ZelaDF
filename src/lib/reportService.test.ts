@@ -447,6 +447,13 @@ describe("reportService", () => {
     })
   })
 
+  it("informa o limite de confirmações sem inventar estado", async () => {
+    supabaseMock.rpc.mockResolvedValue({ data: null, error: { code: "PT429" } })
+    await expect(setReportVote(dbReport.id, true)).rejects.toMatchObject({
+      code: "vote", message: "Limite de confirmações atingido. Aguarde antes de tentar novamente.",
+    })
+  })
+
   it("rejeita resposta de voto sem contagem válida", async () => {
     supabaseMock.rpc.mockResolvedValue({
       data: [{ voted: true, confirmations: -1 }],

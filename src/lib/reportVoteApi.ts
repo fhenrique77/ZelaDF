@@ -43,7 +43,9 @@ export async function setReportVoteViaApi(
       ? "Entre na sua conta novamente antes de confirmar."
       : response.status === 404 || response.status === 403
         ? "Este aviso não está disponível para confirmação. Atualize os avisos."
-        : "Não foi possível atualizar sua confirmação. Atualize os avisos."
+        : response.status === 429
+          ? "Limite de confirmações atingido. Aguarde antes de tentar novamente."
+          : "Não foi possível atualizar sua confirmação. Atualize os avisos."
     throw new ReportServiceError("vote", message)
   }
   try {

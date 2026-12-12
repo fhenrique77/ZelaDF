@@ -327,3 +327,32 @@ describe("cadastro por celular com nome opcional", () => {
     )
   })
 })
+
+
+describe("CAPTCHA opcional", () => {
+  it("exige token novo a cada envio e não faz fallback", async () => {
+    vi.stubEnv("VITE_TURNSTILE_ENABLED", "true")
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "test-sitekey")
+    let options: {callback: (token: string) => void; "expired-callback": () => void} | undefined
+    const remove = vi.fn()
+    vi.stubGlobal("turnstile", {render: (_target: HTMLElement, config: typeof options) => {options = config; return "test-widget"}, remove})
+    mocks.signInWithEmailOtp.mockResolvedValue({error: "Falha de teste"})
+    try {
+      await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+      await setInput(container.querySelector('input[type="email"]')!, "teste@example.invalid")
+      await act(async () => button("Enviar código").click())
+      expect(mocks.signInWithEmailOtp).not.toHaveBeenCalled()
+      expect(container.textContent).toContain("Conclua a verificação")
+      await act(async () => options!.callback("expired-token"))
+      await act(async () => options!["expired-callback"]())
+      await act(async () => button("Enviar código").click())
+      expect(mocks.signInWithEmailOtp).not.toHaveBeenCalled()
+      await act(async () => options!.callback("fresh-token"))
+      await act(async () => button("Enviar código").click())
+      expect(mocks.signInWithEmailOtp).toHaveBeenCalledWith("teste@example.invalid", "fresh-token")
+      await act(async () => button("Enviar código").click())
+      expect(mocks.signInWithEmailOtp).toHaveBeenCalledTimes(1)
+      expect(remove).toHaveBeenCalled()
+    } finally { vi.unstubAllEnvs() }
+  })
+})

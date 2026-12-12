@@ -110,3 +110,18 @@ Imagem de destaque 1024 × 500 e três capturas 1080 × 1920 estão em release/a
 Ainda faltam identidade e contato operacional, responsável/rotina de denúncias, ensaio completo de exclusão e fotos, rotação da credencial Firebase anterior, AAB assinado, testes nativos e requisitos da Play Console. O proprietário informou que ainda não possui os dados de contato/conta solicitados. Ver PLAY_STORE.md e release/ROLLOUT.md. Deploy Vercel concluído; nenhum envio à Play Console.
 
 O baseline remoto difere das onze migrations reconstruídas (inclusive push_tokens histórico). Os reparos não tornam seguro aplicar novamente as migrations antigas; capturar e reconciliar um baseline revisado antes de adotar db push.
+
+
+**Defesa em profundidade (12/12/2026):** regras gratuitas da Vercel reforçadas nos três projetos. Quota de votos preparada em nova migration e ensaiada em staging com rollback: limite, idempotência, contagem, isolamento, grants e expiração aprovados; CI e concorrência ainda pendentes. Produção não alterada. Ver [plano](docs/PLANO_DEFESA_EM_PROFUNDIDADE.md).
+
+
+**Defesa em profundidade — etapa 3:** rate limiting compartilhado preparado com conexão PostgreSQL restrita, flag desligada, 429/Retry-After e HMAC. Ensaio SQL com rollback e CI aprovado no commit 47cf8dd; concorrência, provisionamento de credenciais e smoke em API hospedada pendentes. Produção preservada.
+
+
+**Defesa em profundidade — etapa 4 (código preparado):** limite incremental do corpo no FastAPI, validação de framing, tipo/codificação e rotas sem payload, cabeçalho Authorization não ambíguo, query em bytes e coordenadas estritas. Testes de regressão adicionados; CI e smoke em staging pendentes. Sem alterações remotas de banco ou publicação.
+
+
+**Defesa em profundidade — etapa 5:** CI da etapa 4 aprovado. Preparados recodificador Pillow, endpoint autenticado, integração opcional nos dois fluxos de upload, atestação privada e barreira de associação/download no banco, desativados por padrão. Contrato SQL em staging aprovado com rollback; CI e Storage HTTP real pendentes. Upload direto não atestado ainda pode ocupar bucket privado; não fecha ZDF-06 até rollout, validação e acervo legado.
+
+
+**Defesa em profundidade — etapa 6:** CI da etapa 5 aprovado (915095e). Turnstile opcional preparado para envio/verificação de OTP e login/cadastro por celular, preservando Google PKCE. Flag desligada, sem script carregado nessa condição; segredo não configurado. CI da etapa 6, integração real e validação Android pendentes. Não habilitar CAPTCHA no Auth até distribuição coordenada dos clientes compatíveis.

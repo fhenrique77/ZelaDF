@@ -15,6 +15,7 @@ export type AuthOperationResult = { error: string | null }
 export function translateAuthError(message: string | null): string | null {
   if (!message) return null
   const lower = message.toLowerCase()
+  if (lower.includes("captcha")) return "Não foi possível validar a verificação de segurança. Tente novamente."
   if (lower.includes("email address") && lower.includes("is invalid")) {
     return "Digite um e-mail válido para receber o código."
   }
@@ -76,7 +77,7 @@ export function createAuthService(auth: AuthGateway | null) {
       }
     },
 
-    async signInWithEmailOtp(email: string): Promise<AuthOperationResult> {
+    async signInWithEmailOtp(email: string, captchaToken?: string): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       const seconds = otpRetrySeconds()
       if (otpSending)
@@ -85,7 +86,7 @@ export function createAuthService(auth: AuthGateway | null) {
         return { error: `Aguarde ${seconds}s para enviar outro código.` }
       otpSending = true
       try {
-        const { error } = await auth.signInWithOtp({ email })
+        const { error } = await auth.signInWithOtp({ email, ...(captchaToken ? { options: { captchaToken } } : {}) })
         if (!error || error.status === 429) startOtpCooldown()
         return { error: translateAuthError(error?.message ?? null) }
       } catch {
@@ -101,9 +102,10 @@ export function createAuthService(auth: AuthGateway | null) {
     async verifyEmailOtp(
       email: string,
       token: string,
+      captchaToken?: string,
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
-      const { error } = await auth.verifyOtp({ email, token, type: "email" })
+      const { error } = await auth.verifyOtp({ email, token, type: "email", ...(captchaToken ? { options: { captchaToken } } : {}) })
       return { error: translateAuthError(error?.message ?? null) }
     },
 
@@ -111,26 +113,25 @@ export function createAuthService(auth: AuthGateway | null) {
       phone: string,
       password: string,
       name?: string,
+      captchaToken?: string,
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
       // O nome é opcional e vai somente para user_metadata (full_name), onde
       // já alimenta o rótulo privado da conta. Sem nome, a chamada mantém
       // exatamente o formato anterior. Nada é exibido como autoria pública.
       const fullName = name?.trim()
-      const { error } = await auth.signUp(
-        fullName
-          ? { phone, password, options: { data: { full_name: fullName } } }
-          : { phone, password },
-      )
+      const options = { ...(fullName ? { data: { full_name: fullName } } : {}), ...(captchaToken ? { captchaToken } : {}) }
+      const { error } = await auth.signUp({ phone, password, ...(Object.keys(options).length ? { options } : {}) })
       return { error: translateAuthError(error?.message ?? null) }
     },
 
     async signInWithPhone(
       phone: string,
       password: string,
+      captchaToken?: string,
     ): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
-      const { error } = await auth.signInWithPassword({ phone, password })
+      const { error } = await auth.signInWithPassword({ phone, password, ...(captchaToken ? { options: { captchaToken } } : {}) })
       return { error: translateAuthError(error?.message ?? null) }
     },
 
