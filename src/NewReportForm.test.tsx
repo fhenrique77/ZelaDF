@@ -176,7 +176,14 @@ describe("publish button and address suggestion", () => {
   })
 
   it("shows which fields are still missing under the publish button", async () => {
-    expect(buttonByText("Publicar aviso").disabled).toBe(false)
+    const publishButton = buttonByText("Publicar aviso")
+    expect(publishButton.disabled).toBe(true)
+    // Enquanto falta campo, o botão tem visual claramente desabilitado:
+    // fundo neutro e texto apagado, sem o vermelho saturado do estado ativo.
+    expect(publishButton.className).toContain("bg-concrete")
+    expect(publishButton.className).toContain("text-ash")
+    expect(publishButton.className).toContain("cursor-not-allowed")
+    expect(publishButton.className).not.toContain("bg-terracota")
     expect(container.textContent).toContain("Falta:")
     expect(container.textContent).toContain("título")
     expect(container.textContent).toContain("região administrativa")
@@ -199,8 +206,8 @@ describe("publish button and address suggestion", () => {
     expect(container.textContent).toContain("tipo de problema")
     await fillTitleRaAndAddress("Buraco fundo", "Asa Sul", "SQS 510")
     await acceptConsent()
+    expect(buttonByText("Publicar aviso").disabled).toBe(true)
     await act(async () => buttonByText("Publicar aviso").click())
-    expect(container.textContent).toContain("Selecione uma categoria válida.")
     expect(onSubmit).not.toHaveBeenCalled()
     const buracoButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent?.includes("Buraco na via"),
@@ -208,7 +215,13 @@ describe("publish button and address suggestion", () => {
     await act(async () => buracoButton.click())
     expect(container.textContent).not.toContain("tipo de problema")
     expect(container.textContent).toContain("Contato sugerido: Novacap")
-    await act(async () => buttonByText("Publicar aviso").click())
+    // Formulário completo: botão habilitado, no vermelho saturado, sem rodapé.
+    const publishButton = buttonByText("Publicar aviso")
+    expect(publishButton.disabled).toBe(false)
+    expect(publishButton.className).toContain("bg-terracota")
+    expect(publishButton.className).not.toContain("bg-concrete")
+    expect(container.textContent).not.toContain("Falta:")
+    await act(async () => publishButton.click())
     expect(onSubmit).toHaveBeenCalledOnce()
   })
 
@@ -229,17 +242,20 @@ describe("publish button and address suggestion", () => {
     expect(missingHint()).not.toContain("endereço")
   })
 
-  it("shows the validation error when submitting with a too-short title", async () => {
+  it("keeps publish disabled with a too-short title and explains it in the footer", async () => {
     await fillTitleRaAndAddress("Abc", "Asa Sul", "SQS 510")
     await acceptConsent()
     const buracoButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent?.includes("Buraco na via"),
     )!
     await act(async () => buracoButton.click())
-    await act(async () => buttonByText("Publicar aviso").click())
+    const publishButton = buttonByText("Publicar aviso")
+    expect(publishButton.disabled).toBe(true)
+    expect(publishButton.className).toContain("bg-concrete")
     expect(container.textContent).toContain(
-      "O título deve ter pelo menos 5 caracteres.",
+      "Falta: título (mínimo 5 caracteres).",
     )
+    await act(async () => publishButton.click())
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

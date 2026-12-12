@@ -516,8 +516,12 @@ export function NewReportForm({
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="flex-1 bg-terracota py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={submitting || missing.length > 0}
+              className={`flex-1 border py-2.5 font-display text-sm font-semibold transition-colors ${
+                missing.length > 0
+                  ? "cursor-not-allowed border-line bg-concrete text-ash"
+                  : "border-terracota bg-terracota text-paper hover:bg-cerrado disabled:cursor-wait disabled:opacity-70"
+              }`}
             >
               {submitting ? (
                 <span className="flex items-center justify-center gap-2">
