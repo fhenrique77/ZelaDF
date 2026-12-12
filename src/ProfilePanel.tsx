@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { CommunityBlocks } from "./CommunitySafety"
 import { STATUS_LABEL, type Report } from "./data"
@@ -45,6 +45,15 @@ export function ProfilePanel({
   const [name, setName] = useState(storedName)
   const [savingName, setSavingName] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
+  // Confirmação transitória do salvamento: sem ela, só o cabeçalho mudava e
+  // os botões voltavam a desabilitar, sem sinal visível de que salvou.
+  const [nameSaved, setNameSaved] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!nameSaved) return
+    const timer = setTimeout(() => setNameSaved(null), 4000)
+    return () => clearTimeout(timer)
+  }, [nameSaved])
   const nameUnchanged = name.trim() === storedName.trim()
   // Somente os avisos da própria conta, limitados à área do mapa carregada
   // (até 200 avisos); sem nova busca — usa os reports já carregados no App.
@@ -54,9 +63,12 @@ export function ProfilePanel({
     if (nameUnchanged || savingName) return
     setSavingName(true)
     setNameError(null)
+    setNameSaved(null)
     try {
-      const { error } = await onUpdateDisplayName(name.trim() || null)
+      const trimmed = name.trim()
+      const { error } = await onUpdateDisplayName(trimmed || null)
       if (error) setNameError(error)
+      else setNameSaved(trimmed ? "Nome salvo." : "Nome removido.")
     } catch {
       setNameError("Não foi possível salvar o nome. Tente novamente.")
     } finally {
@@ -115,7 +127,10 @@ export function ProfilePanel({
               id="profile-name"
               aria-label="Nome"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                setNameSaved(null)
+              }}
               disabled={savingName}
               className="w-full border border-line bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50"
             />
@@ -137,6 +152,7 @@ export function ProfilePanel({
                 onClick={() => {
                   setName(storedName)
                   setNameError(null)
+                  setNameSaved(null)
                 }}
                 disabled={name === storedName || savingName}
                 className="border border-line px-3 py-2 font-display text-sm font-semibold text-ink transition-colors hover:border-cerrado hover:text-cerrado disabled:opacity-50"
@@ -147,6 +163,11 @@ export function ProfilePanel({
             {nameError && (
               <p role="alert" className="mt-2 text-sm text-terracota">
                 {nameError}
+              </p>
+            )}
+            {nameSaved && (
+              <p role="status" className="mt-2 text-sm text-cerrado">
+                {nameSaved}
               </p>
             )}
           </div>
