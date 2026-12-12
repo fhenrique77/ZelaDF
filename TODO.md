@@ -479,3 +479,6 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 - [x] Preparar e ensaiar rotina administrativa de limpeza de contadores expirados.
 - [x] Instalar/agendar pg_cron em staging e confirmar primeira execução automática, com limpeza e preservação de contadores ativos.
 - [ ] Observar ciclo definitivo, medir backlog e retenção, limitar histórico do job, avaliar executor restrito e provisionar credenciais do FastAPI; validar HTTP real.
+
+- [x] Confirmar ciclo definitivo do Cron em staging e preparar papéis dedicados desabilitados, com ensaio de privilégios.
+- [ ] Obter hostname exato do transaction pooler, provisionar senhas protegidas e TLS, configurar segredos exclusivamente em staging e testar conexão/HTTP antes de ativar flags.

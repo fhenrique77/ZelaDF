@@ -128,3 +128,6 @@ O baseline remoto difere das onze migrations reconstruídas (inclusive push_toke
 
 
 **Validação operacional (12/12/2026):** CI da main 245489b aprovado. Ensaios concorrentes em sessões distintas de staging passaram para quota de votos e rate limiter, fixtures removidas. Limpeza bounded de contadores vencidos ensaiada com rollback e execução vazia confirmada. Agendamento ativo em staging via pg_cron 1.6.4, a cada 15 minutos; teste automático removeu bucket expirado e preservou ativo. Duas execuções bem-sucedidas, nenhuma falha na consulta. Documentação em [OPERAÇÃO SEGURANÇA](docs/OPERACAO_SEGURANCA.md). Produção preservada.
+
+
+**Validação operacional — logins:** PR #63 integrado, Cron definitivo confirmado. Papéis dedicados NOLOGIN provisionados em staging, sem senhas, privilégios mínimos verificados e teste de execução/negação com rollback aprovado. Falta confirmar host do pooler e TLS antes de ativar. Produção preservada.
