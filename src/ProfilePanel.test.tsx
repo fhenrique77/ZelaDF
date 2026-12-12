@@ -242,6 +242,65 @@ describe("ProfilePanel", () => {
     )
   })
 
+  it("confirma visivelmente ao salvar o nome e ao removê-lo", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+    expect(container.querySelector('[role="status"]')).toBeNull()
+
+    await setInputValue(nameInput(), "Ana Souza")
+    await act(async () => button("Salvar nome").click())
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Nome salvo.",
+    )
+
+    // Editar de novo limpa a confirmação anterior.
+    await setInputValue(nameInput(), "   ")
+    expect(container.querySelector('[role="status"]')).toBeNull()
+
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenLastCalledWith(null)
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Nome removido.",
+    )
+  })
+
+  it("a confirmação de salvamento some sozinha após alguns segundos", async () => {
+    vi.useFakeTimers()
+    try {
+      await renderPanel(
+        panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+      )
+
+      await setInputValue(nameInput(), "Ana Souza")
+      await act(async () => button("Salvar nome").click())
+      expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "Nome salvo.",
+      )
+
+      await act(async () => {
+        vi.advanceTimersByTime(4000)
+      })
+      expect(container.querySelector('[role="status"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("não mostra confirmação quando salvar o nome falha", async () => {
+    callbacks.onUpdateDisplayName.mockResolvedValueOnce({
+      error: "Não foi possível concluir. Tente novamente.",
+    })
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+
+    await setInputValue(nameInput(), "Ana Souza")
+    await act(async () => button("Salvar nome").click())
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    expect(container.querySelector('[role="alert"]')).toBeTruthy()
+  })
+
   it("lista somente os próprios avisos, com título, RA e status", async () => {
     await renderPanel(panelUser(), false, [
       sampleReport({
