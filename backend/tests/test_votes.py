@@ -100,6 +100,8 @@ def test_vote_reports_upstream_failure_without_inventing_state(monkeypatch):
         if request.url.path == "/auth/v1/user":
             return httpx.Response(200, json={"id": ALICE})
         if request.url.path == "/rest/v1/rpc/set_report_vote":
+            if state["mode"] == "quota":
+                return httpx.Response(429, json={"code": "PT429", "message": "private detail"})
             if state["mode"] == "unavailable":
                 return httpx.Response(503, json={"message": "private detail"})
             return httpx.Response(200, json=[{"voted": True, "confirmations": "1"}])
@@ -114,6 +116,11 @@ def test_vote_reports_upstream_failure_without_inventing_state(monkeypatch):
             failure = client.put(route, headers=headers, json={"confirmed": True})
             assert failure.status_code == 503
             assert "private detail" not in failure.text
+            state["mode"] = "quota"
+            limited = client.put(route, headers=headers, json={"confirmed": True})
+            assert limited.status_code == 429
+            assert "Limite de confirmações" in limited.text
+            assert "private detail" not in limited.text
             state["mode"] = "malformed"
             assert client.put(route, headers=headers, json={"confirmed": True}).status_code == 503
         finally:

@@ -1,0 +1,30 @@
+# Plano de defesa em profundidade (12/12/2026)
+
+Escopo: planos gratuitos existentes; sem proxy Cloudflare, serviços pagos ou alterações no banco de produção sem o portão de backup/restauração e reconciliação descrito em `supabase/README.md`. Um commit por mudança independente, com teste antes da promoção.
+
+| Ordem | Entrega | Critério de conclusão |
+| --- | --- | --- |
+| 1 | Firewall Vercel | Regras gratuitas ativas, smoke de rotas normais e bloqueios, configuração revisada |
+| 2 | Quota de votos | Limite transacional por conta na RPC, idempotência, isolamento, expiração, rollback e pgTAP |
+| 3 | Rate limiting FastAPI | Limite compartilhado entre instâncias, 429, IP confiável/conta, sem serviço pago |
+| 4 | Validação de requisições | Contratos, limites, métodos e erros coerentes, sem confiar apenas no cliente |
+| 5 | Fotos | Sanitização antes da exposição, compatibilidade de Storage e caminhos antigos |
+| 6 | Turnstile opcional | Integração desabilitada por padrão, CSP e tokens; ativação depende de conta Cloudflare e configuração Auth |
+| 7 | Release | CI, testes em staging, smoke e promoção somente de mudanças validadas |
+
+## Etapa 1 — registro operacional
+
+Confirmado pelo provedor em 12/12/2026: o firewall está ativo nos três projetos Vercel (web, API produção e API staging). Uma segunda regra personalizada de negação para métodos de túnel/trace não utilizados foi aplicada primeiro em staging e depois em produção. As regras anteriores foram preservadas. Métodos utilizados pela aplicação e preflight CORS não foram restringidos. Dois dos três slots de regras Hobby são utilizados por projeto; não foi habilitado rate limiting tarifável nem conjunto gerenciado pago.
+
+Smoke GET após a alteração: home web e readiness de ambas as APIs retornaram 200; a regra anterior de rotas alheias ao produto retornou 403 em web/API de produção, com confirmação de mitigação pela Vercel. Configuração ativa da nova regra retornou válida nos três projetos; testes HTTP com métodos não GET ainda não executados por limitação do cliente de teste disponível. Não equivale a validação de todos os fluxos web/Android.
+
+Rollback: remover apenas a segunda regra no painel Firewall do projeto pertinente, preservando a regra anterior e a proteção padrão. Não há alteração de código ou novo deploy necessário para a configuração de borda.
+
+Referências: [Vercel custom rules](https://vercel.com/docs/vercel-firewall/vercel-waf/custom-rules), [uso e preços](https://vercel.com/docs/vercel-firewall/vercel-waf/usage-and-pricing).
+
+A etapa 2 deve preservar o contrato `set_report_vote`, as travas de exclusão de conta e a contagem canônica. Não encerrar #47 até validar concorrência e proteção geral da API no ambiente pertinente.
+
+
+## Etapa 2 — quota de votos
+
+Migration e contratos versionados; ensaio SQL com rollback aprovado. Limite inicial de 60 mudanças reais por conta/hora; repetições idempotentes não consomem quota. A restrição também alcança a retirada do voto após esgotamento. Preserva contador canônico e autorização do banco. Não implantada permanentemente; testar concorrência e CI antes da promoção. A tabela privada retém apenas identidade e horário; os eventos expirados são removidos na próxima mudança da conta ou em cascade na exclusão Auth. Planejar limpeza de contas inativas.
