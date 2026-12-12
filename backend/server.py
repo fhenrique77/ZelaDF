@@ -15,6 +15,7 @@ from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
+import rate_limit
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -51,6 +52,25 @@ class ApiFailure(Exception):
         self.status = status
         self.code = code
         self.message = message
+        self.retry_after = None
+
+
+async def enforce_rate_limit(request: Request, account: str | None = None):
+    mode = os.getenv("API_RATE_LIMIT_ENABLED", "false")
+    if mode == "false":
+        return
+    try:
+        if mode != "true":
+            raise rate_limit.LimitUnavailable()
+        scope = "ip" if account is None else ("account_read" if request.method in ("GET", "HEAD") else "account_write")
+        subject = rate_limit.client_subject(request) if account is None else account
+        retry = await rate_limit.consume(scope, subject)
+    except rate_limit.LimitUnavailable as exc:
+        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+    if retry:
+        error = ApiFailure(429, "rate_limited", "Limite de requisições atingido. Aguarde antes de tentar novamente.")
+        error.retry_after = retry
+        raise error
 
 
 def settings():
@@ -96,21 +116,27 @@ async def request_context(request: Request, call_next):
             or request.url.path.startswith("/api/v1/operator/reports")
         )
     ) or (request.method == "DELETE" and request.url.path == "/api/v1/me/author-blocks")
-    if product_body and len(await request.body()) > MAX_JSON_BODY:
-        response = error_response(request, ApiFailure(413, "body_too_large", "Dados excedem o limite permitido."))
-    elif len(request.url.query) > MAX_QUERY_LENGTH:
-        response = error_response(request, ApiFailure(400, "invalid_query", "Consulta inválida."))
+    try:
+        if request.url.path.startswith("/api/v1/") and request.method != "OPTIONS":
+            await enforce_rate_limit(request)
+    except ApiFailure as exc:
+        response = error_response(request, exc)
     else:
-        try:
-            response = await call_next(request)
-        except ApiFailure as exc:
-            response = error_response(request, exc)
-        except httpx.HTTPError:
-            response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
-        except Exception:
-            # Exception messages can contain upstream URLs, headers or user data.
-            log.error("unhandled_api_failure")
-            response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
+        if product_body and len(await request.body()) > MAX_JSON_BODY:
+            response = error_response(request, ApiFailure(413, "body_too_large", "Dados excedem o limite permitido."))
+        elif len(request.url.query) > MAX_QUERY_LENGTH:
+            response = error_response(request, ApiFailure(400, "invalid_query", "Consulta inválida."))
+        else:
+            try:
+                response = await call_next(request)
+            except ApiFailure as exc:
+                response = error_response(request, exc)
+            except httpx.HTTPError:
+                response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
+            except Exception:
+                # Exception messages can contain upstream URLs, headers or user data.
+                log.error("unhandled_api_failure")
+                response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
     response.headers["X-Request-ID"] = request.state.request_id
     # Reads can include ownership, private votes and account-specific visibility.
     if request.url.path.startswith("/api/v1/"):
@@ -126,7 +152,8 @@ if origins:
 
 
 def error_response(request: Request, error: ApiFailure):
-    return JSONResponse(status_code=error.status, content={"error": {"code": error.code, "message": error.message, "requestId": request.state.request_id}})
+    headers = {"Retry-After": str(error.retry_after)} if error.retry_after is not None else None
+    return JSONResponse(status_code=error.status, content={"error": {"code": error.code, "message": error.message, "requestId": request.state.request_id}}, headers=headers)
 
 
 @app.exception_handler(RequestValidationError)
@@ -191,6 +218,7 @@ async def identity(request: Request, required: bool = False):
     except (IndexError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
         raise ApiFailure(401, "unauthorized", "Sessão inválida.") from exc
     request.state.user_id = sub
+    await enforce_rate_limit(request, sub)
     return token
 
 

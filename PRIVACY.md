@@ -126,3 +126,6 @@ Falhas parciais deixam o estágio `frozen` ou `database_done` para retomada segu
 
 
 **Quota de votos (preparada):** eventos privados guardam UUID Auth e horário de alteração efetiva, sem conteúdo ou localização. Expiração por janela móvel de uma hora, limpeza na próxima alteração e exclusão em cascade com Auth. Contas inativas podem manter eventos vencidos até nova alteração/exclusão. Ainda sem implantação permanente; definir rotina de limpeza e verificar retenção antes de produção.
+
+
+**Rate limiting da API (preparado, desligado):** tabela privada com HMAC de IP (IPv6 /64) ou identidade autenticada, escopo, minuto e contagem; sem IP bruto, conteúdo ou token. HMAC é pseudonimização, não anonimização. A janela expira logicamente em um minuto; limpeza oportunista remove lotes vencidos durante tráfego. Definir limpeza periódica e retenção de contas inativas antes da ativação. Segredo HMAC somente no servidor, separado da credencial PostgreSQL restrita.

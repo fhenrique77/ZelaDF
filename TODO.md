@@ -461,3 +461,6 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 - [x] Versionar quota de votos e contrato de regressão; ensaio SQL com rollback aprovado.
 - [ ] Validar CI, concorrência, HTTP 429 e promoção segura de quota; manter #47 aberta.
 - [ ] Executar etapas restantes do [plano](docs/PLANO_DEFESA_EM_PROFUNDIDADE.md).
+
+- [x] Preparar rate limiting distribuído de API com testes e migration isolada.
+- [ ] Validar CI, concorrência real, capacidade do pooler e configurar login/segredos restritos; testar staging antes de ativar. Configurar limpeza periódica e rever limites/NAT.

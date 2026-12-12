@@ -34,6 +34,7 @@ const expectedMigrations = [
   "20261003000500_count_storage_service_uploads.sql",
   "20261207000100_enable_rls_push_status_event_claims.sql",
   "20261212000100_report_vote_quota.sql",
+  "20261212000200_api_rate_limit.sql",
 ]
 
 describe("Supabase migration structure", () => {

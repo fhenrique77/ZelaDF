@@ -28,3 +28,8 @@ A etapa 2 deve preservar o contrato `set_report_vote`, as travas de exclusão de
 ## Etapa 2 — quota de votos
 
 Migration e contratos versionados; ensaio SQL com rollback aprovado. Limite inicial de 60 mudanças reais por conta/hora; repetições idempotentes não consomem quota. A restrição também alcança a retirada do voto após esgotamento. Preserva contador canônico e autorização do banco. Não implantada permanentemente; testar concorrência e CI antes da promoção. A tabela privada retém apenas identidade e horário; os eventos expirados são removidos na próxima mudança da conta ou em cascade na exclusão Auth. Planejar limpeza de contas inativas.
+
+
+## Etapa 3 — rate limiting distribuído
+
+CI da etapa 2 aprovado. Implementação da etapa 3 preparada na mesma branch, em commit independente. PostgreSQL compartilha contadores por IP e conta; limite fixo, HMAC, privilégio restrito, 429 e Retry-After. A flag permanece desligada, credenciais não provisionadas. Ensaio SQL em staging com rollback; CI e concorrência real ainda pendentes. Não usar a chave service_role nem ativar a flag em produção até validar a conexão e os portões do banco.
