@@ -36,6 +36,7 @@ const expectedMigrations = [
   "20261212000100_report_vote_quota.sql",
   "20261212000200_api_rate_limit.sql",
   "20261212000300_photo_attestation.sql",
+  "20261212000400_community_block_count.sql",
 ]
 
 describe("Supabase migration structure", () => {
@@ -273,6 +274,24 @@ describe("Supabase migration structure", () => {
 
     expect(claims).toContain(
       "ALTER TABLE zeladf_private.push_status_event_claims ENABLE ROW LEVEL SECURITY",
+    )
+  })
+
+  it("counts only the caller's community blocks without exposing ids", () => {
+    const count = read(
+      "supabase/migrations/20261212000400_community_block_count.sql",
+    )
+
+    expect(count).toContain(
+      "CREATE FUNCTION public.my_community_block_count() RETURNS integer",
+    )
+    expect(count).toContain("WHERE user_id=actor")
+    expect(count).not.toContain("blocked_user_id")
+    expect(count).toContain(
+      "REVOKE ALL ON FUNCTION public.my_community_block_count() FROM PUBLIC,anon",
+    )
+    expect(count).toContain(
+      "GRANT EXECUTE ON FUNCTION public.my_community_block_count() TO authenticated",
     )
   })
 
