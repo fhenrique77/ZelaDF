@@ -61,6 +61,9 @@ def test_terms_flags_blocks_and_safe_errors(monkeypatch):
                 return httpx.Response(400, json={"code": "22023", "message": "Legacy report has no account author"})
             state["blocked"].add(actor)
             return httpx.Response(204)
+        if path == "/rest/v1/rpc/my_community_block_count":
+            assert json.loads(request.content) == {}
+            return httpx.Response(200, json=1 if actor in state["blocked"] else 0)
         if path == "/rest/v1/rpc/clear_my_community_blocks":
             assert json.loads(request.content) == {}
             state["blocked"].discard(actor)
@@ -113,11 +116,16 @@ def test_terms_flags_blocks_and_safe_errors(monkeypatch):
             assert legacy.json()["error"]["code"] == "legacy_author"
             state["mode"] = None
             assert client.post(block, headers=alice, json={"author_id": BOB}).status_code == 400
+            assert client.get(clear).status_code == 401
+            assert client.get(clear, headers=alice).json() == {"count": 0}
             assert client.post(block, headers=alice).json() == {"blocked": True}
             assert state["blocked"] == {ALICE}
+            assert client.get(clear, headers=alice).json() == {"count": 1}
+            assert client.get(clear, headers=bob).json() == {"count": 0}
             assert client.request("DELETE", clear, headers=alice, content=b"{}").status_code == 400
             assert client.delete(clear, headers=alice).json() == {"cleared": True}
             assert not state["blocked"]
+            assert client.get(clear, headers=alice).json() == {"count": 0}
             assert "private@example.invalid" not in accepted.text
             assert not any("community_flags" in request.url.path for request in calls)
         finally:

@@ -893,6 +893,19 @@ async def block_author(report_id: str, request: Request,
     return {"blocked": True}
 
 
+@app.get("/api/v1/me/author-blocks")
+async def count_author_blocks(request: Request, token: str = Depends(required_identity)):
+    require_empty_request(request)
+    response = await rpc_response(request, token, "my_community_block_count", {})
+    try:
+        count = response.json()
+    except ValueError as exc:
+        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+    if type(count) is not int or count < 0:
+        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.")
+    return {"count": count}
+
+
 @app.delete("/api/v1/me/author-blocks")
 async def clear_author_blocks(request: Request, token: str = Depends(required_identity)):
     await require_empty_body(request)

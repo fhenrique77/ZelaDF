@@ -29,7 +29,7 @@ describe("communityStatusApi integration", () => {
   })
 
   it("routes terms, flags, blocks and operator status through FastAPI", async () => {
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const path = new URL(url).pathname
       const result = path.endsWith("/community-terms")
         ? { accepted: true, version: "2026-09-13" }
@@ -38,7 +38,9 @@ describe("communityStatusApi integration", () => {
           : path.endsWith("/author-block")
             ? { blocked: true }
             : path.endsWith("/author-blocks")
-              ? { cleared: true }
+              ? init?.method === "GET"
+                ? { count: 2 }
+                : { cleared: true }
               : path.endsWith("/access")
                 ? { allowed: true }
                 : path.endsWith("/status-history")
@@ -55,6 +57,7 @@ describe("communityStatusApi integration", () => {
     await community.acceptCommunityTerms()
     expect(await community.flagReport(reportId, "report", "spam", "  sem dados pessoais  ")).toBe(receiptId)
     await community.blockReportAuthor(reportId)
+    expect(await community.fetchCommunityBlockCount()).toBe(2)
     await community.clearCommunityBlocks()
     expect(await reports.fetchOperatorAccess()).toBe(true)
     const history = await reports.fetchReportStatusHistory(reportId)
@@ -69,6 +72,7 @@ describe("communityStatusApi integration", () => {
       `/api/v1/reports/${reportId}/flags`,
       `/api/v1/reports/${reportId}/author-block`,
       "/api/v1/me/author-blocks",
+      "/api/v1/me/author-blocks",
       "/api/v1/operator/access",
       `/api/v1/operator/reports/${reportId}/status-history`,
       `/api/v1/operator/reports/${reportId}/status-history`,
@@ -76,7 +80,7 @@ describe("communityStatusApi integration", () => {
     ])
     expect(calls.every(([, options]) => (options.headers as Record<string, string>).Authorization === "Bearer test-token")).toBe(true)
     expect(JSON.parse(calls[1][1].body as string)).toEqual({ target: "report", reason: "spam", details: "sem dados pessoais" })
-    expect(JSON.parse(calls[7][1].body as string)).toEqual({ newStatus: "andamento", reason: "Motivo suficiente" })
+    expect(JSON.parse(calls[8][1].body as string)).toEqual({ newStatus: "andamento", reason: "Motivo suficiente" })
     expect(rpc).not.toHaveBeenCalled()
   })
 
@@ -115,6 +119,13 @@ describe("communityStatusApi integration", () => {
       json: async () => ({ error: { code: "legacy_author", message: "private detail" } }) }))
     const { blockReportAuthor } = await import("./communitySafety")
     await expect(blockReportAuthor(reportId)).rejects.toThrow("Você pode denunciar o conteúdo")
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it("reports an unknown block count instead of zero on failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }))
+    const community = await import("./communitySafety")
+    expect(await community.fetchCommunityBlockCount()).toBeNull()
     expect(rpc).not.toHaveBeenCalled()
   })
 
