@@ -27,9 +27,17 @@ describe("public privacy notice", () => {
 
   it("describes the deletion request as registered in the app", () => {
     expect(policy).toContain(
-      "O registro do pedido é feito no aplicativo ZelaDF, no navegador ou no Android",
+      "O pedido é feito no aplicativo ZelaDF, no navegador ou no Android",
     )
     expect(policy).toContain("processada manualmente pelo responsável")
+    expect(policy).toContain("Última atualização:</strong> 5 de dezembro de 2026")
+  })
+
+  it("does not repeat the platform formula within the same paragraph", () => {
+    const occurrences =
+      policy.match(/no aplicativo ZelaDF, no navegador ou no Android/g) ?? []
+    // Once in section 6 (how to request) and once in section 7 (rights/contact).
+    expect(occurrences).toHaveLength(2)
   })
 
   it("does not present registration as blocked by a launch validation", () => {
@@ -46,6 +54,12 @@ describe("public account-deletion page", () => {
 
   it("uses one consistent channel for the request", () => {
     expect(page).toContain(
+      "Você pode iniciar o pedido no aplicativo ZelaDF, no navegador ou no Android.",
+    )
+    expect(page).toContain(
+      "No navegador, não é preciso instalar o aplicativo Android.",
+    )
+    expect(page).not.toContain(
       "no aplicativo ZelaDF — no navegador, sem instalar o aplicativo Android, ou no Android",
     )
     expect(page).toContain("Registrar solicitação")
