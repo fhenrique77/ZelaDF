@@ -474,3 +474,7 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 
 - [x] Preparar Turnstile opcional com token de uso único, renovação, CSP restrita e testes.
 - [ ] Criar widget Cloudflare, configurar sitekey/secret em staging e verificar OTP, cadastro, login, Google e WebView Android antes de habilitar em produção. Validar clientes legados e rollback.
+
+- [x] Validar CI da main 245489b e concorrência SQL de quota/rate limiter em staging; remover fixtures.
+- [x] Preparar e ensaiar rotina administrativa de limpeza de contadores expirados.
+- [ ] Após revisão, instalar/agendar pg_cron em staging e confirmar primeira execução; medir backlog e retenção, provisionar credenciais restritas e validar HTTP real.

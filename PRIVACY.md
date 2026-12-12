@@ -135,3 +135,6 @@ Falhas parciais deixam o estágio `frozen` ou `database_done` para retomada segu
 
 
 **CAPTCHA Turnstile (preparado, desligado):** widget de terceiro só carrega quando flag ativa e modal de e-mail/celular aberto. Cloudflare pode processar IP e sinais técnicos do navegador/dispositivo para detecção de abuso. O token transitório permanece em memória e é enviado ao Supabase Auth, não armazenado nem registrado pelo app; não enviar e-mail, telefone ou senha ao widget. Antes de ativar, atualizar política pública e verificar termos, retenção, transferências e contratos do provedor. Não há integração ativa nem conta configurada.
+
+
+**Retenção de contadores (preparada):** rotina administrativa remove somente eventos de voto anteriores a 65 minutos e buckets de janelas anteriores a três minutos além da janela corrente, em lotes de até 1000 por tabela. Ensaio de staging passou com rollback, execução vazia confirmada; agendamento ainda não ativo. A retenção efetiva depende de cadência, disponibilidade e backlog. Não remove fotos ou dados de conta.
