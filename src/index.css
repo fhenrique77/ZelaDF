@@ -175,3 +175,24 @@ body {
 .animate-drop {
   animation: drop-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+
+/*
+ * Detecção de preenchimento automático no login por celular: o navegador
+ * pode preencher celular/senha sem disparar evento input, então o modal
+ * não saberia que já pode habilitar o botão "Entrar". Aplicar uma
+ * animação vazia a :-webkit-autofill faz o navegador disparar
+ * animationstart, que o formulário usa para reler o DOM — sem espelhar
+ * os valores em estado do React. Sem efeito visual.
+ */
+@keyframes auth-autofill-start {
+  from {
+  }
+
+  to {
+  }
+}
+
+.auth-phone-form input:-webkit-autofill {
+  animation-name: auth-autofill-start;
+  animation-duration: 1ms;
+}

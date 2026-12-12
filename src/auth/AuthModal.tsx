@@ -81,6 +81,35 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("")
   const [phoneMode, setPhoneMode] = useState<PhoneMode>("login")
 
+  // Só um booleano, nunca os valores: o botão de envio fica desabilitado
+  // até celular e senha estarem preenchidos, lendo o DOM (FormData) sem
+  // espelhar os campos em estado — espelhar quebraria o preenchimento
+  // automático acima. Como o autofill pode não disparar input, a leitura
+  // também roda no foco, no pointerdown e no animationstart que o CSS
+  // dispara para :-webkit-autofill (ver .auth-phone-form em index.css).
+  // A senha curta do cadastro continua habilitada de propósito: o envio
+  // mostra o erro de mínimo de 8 caracteres em vez de travar em silêncio.
+  const [phoneFormFilled, setPhoneFormFilled] = useState(false)
+  const phoneFormRef = useRef<HTMLFormElement>(null)
+  const syncPhoneFormFilled = () => {
+    const form = phoneFormRef.current
+    if (!form) {
+      setPhoneFormFilled(false)
+      return
+    }
+    const fields = new FormData(form)
+    setPhoneFormFilled(
+      String(fields.get("phone") ?? "").trim().length > 0 &&
+        String(fields.get("password") ?? "").length > 0,
+    )
+  }
+
+  // Trocar de aba desmonta o formulário (valores somem) e trocar entre
+  // "Entrar"/"Criar agora" muda o minLength da senha; relê o DOM nos dois.
+  useEffect(() => {
+    syncPhoneFormFilled()
+  }, [tab, phoneMode])
+
   const clearError = () => setError(null)
 
   // ── Google ──
@@ -372,7 +401,16 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
 
           {/* ── Phone + Password ── */}
           {tab === "phone" && (
-            <form className="space-y-3" onSubmit={handlePhone}>
+            <form
+              ref={phoneFormRef}
+              className="auth-phone-form space-y-3"
+              onSubmit={handlePhone}
+              onInput={syncPhoneFormFilled}
+              onChange={syncPhoneFormFilled}
+              onFocus={syncPhoneFormFilled}
+              onPointerDownCapture={syncPhoneFormFilled}
+              onAnimationStart={syncPhoneFormFilled}
+            >
               <p className="text-center text-sm text-ash">
                 {phoneMode === "signup"
                   ? "Crie sua conta com número e senha."
@@ -429,8 +467,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               </label>
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full bg-cerrado py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado-deep disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={loading || !phoneFormFilled}
+                className="w-full bg-cerrado py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:bg-cerrado-deep disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-cerrado"
               >
                 {loading
                   ? spinner
