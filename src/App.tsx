@@ -791,7 +791,7 @@ export default function App() {
           {(loadError || dataSource === "demo") && !loading && (
             <div
               role={loadError ? "alert" : "status"}
-              className={`absolute left-3 z-[500] max-w-[calc(100%-4.5rem)] border px-3 py-2 text-xs shadow-md ${
+              className={`absolute left-3 z-[500] max-w-[calc(100%-11rem)] border px-3 py-2 text-xs shadow-md ${
                 adding && !draft ? "top-16" : "top-3"
               } ${
                 loadError
@@ -912,28 +912,36 @@ export default function App() {
           )}
 
           {/* Map controls: GPS + Refresh */}
-          <div className="absolute right-3 top-3 z-[500] flex flex-col gap-2">
+          <div className="absolute right-3 top-3 z-[500] flex flex-col items-end gap-2">
             <button
+              type="button"
               onClick={handleGps}
               className="grid h-10 w-10 place-items-center border border-line bg-paper shadow-md transition-colors hover:bg-concrete"
+              aria-label="Minha localização"
               title="Minha localização"
             >
-              📍
+              <span aria-hidden="true">📍</span>
             </button>
             <button
+              type="button"
               onClick={handleRefresh}
               // Atualizar manualmente fica sempre disponível (só não durante
               // outra atualização): a consulta recarrega o feed público e
               // consultas concorrentes são descartadas pelo requestId.
               disabled={refreshing}
-              className="grid h-10 w-10 place-items-center border border-line bg-paper shadow-md transition-colors hover:bg-concrete disabled:opacity-50"
+              className="flex h-10 items-center gap-1.5 whitespace-nowrap border border-line bg-paper px-3 text-xs font-semibold shadow-md transition-colors hover:bg-concrete disabled:opacity-50"
+              aria-label="Atualizar avisos"
               title="Atualizar avisos"
             >
               {refreshing || querying ? (
-                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-cerrado border-t-transparent" />
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-cerrado border-t-transparent"
+                />
               ) : (
-                "🔄"
+                <span aria-hidden="true">🔄</span>
               )}
+              Atualizar avisos
             </button>
           </div>
 

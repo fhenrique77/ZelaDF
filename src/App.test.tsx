@@ -697,6 +697,25 @@ describe("histórico do aviso selecionado", () => {
 })
 
 describe("atualizar avisos como visitante", () => {
+  it("expõe rótulo visível e nome acessível no botão de atualizar", async () => {
+    mocks.auth.user = null
+    await render()
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Atualizar avisos"]',
+    )!
+    expect(refreshButton).not.toBeNull()
+    expect(refreshButton.title).toBe("Atualizar avisos")
+    // Rótulo visível (não só ícone/tooltip, indisponível no toque).
+    expect(refreshButton.textContent).toContain("Atualizar avisos")
+
+    // Consistência com o controle vizinho de geolocalização.
+    const gpsButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Minha localização"]',
+    )!
+    expect(gpsButton).not.toBeNull()
+    expect(gpsButton.title).toBe("Minha localização")
+  })
+
   it("mantém o botão de atualizar habilitado durante uma consulta em andamento", async () => {
     mocks.auth.user = null
     await render()
