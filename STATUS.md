@@ -1,6 +1,8 @@
 # ZelaDF — Status atual
 
-Revisão documental e operacional: 2026-12-06. Pendências do backend de produção em [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md).
+Revisão documental e operacional: 2026-12-10. Pendências do backend de produção em [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md).
+
+**Auditoria de 10/12 — regressão do zoom ao cancelar.** A auditoria ao vivo (desktop 1920 px) reproduziu duas vezes: após "Cancelar" no formulário de novo aviso, o mapa voltava à vista geral do DF em vez de ficar no ponto escolhido (-15.7939, -47.8828, com vírgula e ponto). Causa: o PR #38 só salvava a vista anterior ao rascunho e voava de volta a ela no cancelamento — e nada levava o mapa até o ponto digitado, então a vista anterior era a geral (zoom 12). A correção leva o mapa ao ponto ao criar o rascunho (toque ou coordenadas digitadas, zoom mínimo 15) e o cancelamento apenas fecha o formulário, sem voo de volta. Cobertura Vitest do fluxo completo nos dois caminhos.
 
 **Revisão de 06/12.** O PR #37 alinhou as páginas de privacidade e exclusão ao pedido de conta pelo navegador e pelo Android. O PR #38 preservou a vista do mapa ao cancelar um rascunho. Os jobs web e banco passaram nos dois PRs. No Chromium desktop e mobile, quatro testes isolados restauraram o zoom após marcar o ponto no mapa ou usar coordenadas. A issue #36 foi encerrada com a versão vigente das Regras da comunidade preservada. A edição de uma futura versão precisa coordenar a página, o cliente, a API e o aceite no Supabase. A issue #16 acompanha a definição do controlador e do canal de privacidade.
 
