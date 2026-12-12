@@ -471,3 +471,6 @@ Pendências consolidadas: [docs/BACKEND_PRODUCAO.md](docs/BACKEND_PRODUCAO.md). 
 
 - [x] Preparar sanitizador de servidor e atestação por identidade/versão de Storage, com integração opcional dos clientes.
 - [ ] Validar CI, resposta real do Storage, imutabilidade de objeto, assinatura/cache, concorrência, credencial restrita, limpeza e transição de legado; habilitar somente em staging coordenado e manter #46 aberta até validação de produção.
+
+- [x] Preparar Turnstile opcional com token de uso único, renovação, CSP restrita e testes.
+- [ ] Criar widget Cloudflare, configurar sitekey/secret em staging e verificar OTP, cadastro, login, Google e WebView Android antes de habilitar em produção. Validar clientes legados e rollback.

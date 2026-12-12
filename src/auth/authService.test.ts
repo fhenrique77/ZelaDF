@@ -34,6 +34,18 @@ function createGateway() {
 }
 
 describe("authService", () => {
+  it("encaminha captchaToken sem alterar nome privado ou OAuth", async () => {
+    const gateway = createGateway()
+    const auth = createAuthService(gateway as never)
+    await auth.signInWithEmailOtp("user@example.com", "one-use")
+    await auth.verifyEmailOtp("user@example.com", "123456", "second-use")
+    await auth.signUpWithPhone("+5561999999999", "password", "Nome", "third-use")
+    await auth.signInWithPhone("+5561999999999", "password", "fourth-use")
+    expect(gateway.signInWithOtp).toHaveBeenCalledWith({email: "user@example.com", options: {captchaToken: "one-use"}})
+    expect(gateway.verifyOtp).toHaveBeenCalledWith({email: "user@example.com", token: "123456", type: "email", options: {captchaToken: "second-use"}})
+    expect(gateway.signUp).toHaveBeenCalledWith({phone: "+5561999999999", password: "password", options: {data: {full_name: "Nome"}, captchaToken: "third-use"}})
+    expect(gateway.signInWithPassword).toHaveBeenCalledWith({phone: "+5561999999999", password: "password", options: {captchaToken: "fourth-use"}})
+  })
   it("preserva a espera entre instâncias e libera o reenvio após 60s", async () => {
     const gateway = createGateway()
     await createAuthService(gateway as never).signInWithEmailOtp(

@@ -132,3 +132,6 @@ Falhas parciais deixam o estágio `frozen` ou `database_done` para retomada segu
 
 
 **Sanitização de fotos (preparada):** novo endpoint mantém bytes originais apenas na memória do servidor, reencoda os pixels e armazena JPEG limpo; metadados EXIF/GPS e perfis originais não são copiados. Atestação privada contém caminho, UUID Auth, ID e versão de objeto, hash SHA-256 da entrada e timestamp; hash é dado pseudonimizado, não anonimização. Exclusão Auth remove atestações em cascade; inventariar/limpar atestações órfãs e validar executor. Flags desligadas, fotos legadas e uploads diretos ainda não integralmente protegidos. Nenhuma nova credencial ou alteração permanente de ambiente nesta etapa.
+
+
+**CAPTCHA Turnstile (preparado, desligado):** widget de terceiro só carrega quando flag ativa e modal de e-mail/celular aberto. Cloudflare pode processar IP e sinais técnicos do navegador/dispositivo para detecção de abuso. O token transitório permanece em memória e é enviado ao Supabase Auth, não armazenado nem registrado pelo app; não enviar e-mail, telefone ou senha ao widget. Antes de ativar, atualizar política pública e verificar termos, retenção, transferências e contratos do provedor. Não há integração ativa nem conta configurada.

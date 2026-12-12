@@ -409,3 +409,8 @@ A hospedagem de staging foi separada em projeto Vercel e Supabase próprios; pro
 ## DEC — publicação atestada de fotos (preparada, 12/12/2026)
 
 **Decisão:** recodificar em memória na API autenticada, com 4 MiB por requisição sem depender de beta pago, e persistir JPEG pelo JWT da conta. Atestar com credencial PostgreSQL restrita, sem service_role. A barreira de associação e leitura do banco vincula atestação a ID/versão/caminho e conta; não confiar no MIME ou metadado declarado pelo cliente. A policy nega UPDATE de clientes no bucket de fotos. Não bloquear por enquanto INSERT direto privado (quota existente); a barreira é de publicação, não de ingestão completa. Flags e gate desligados até ensaio HTTP, confirmação do comportamento real de Storage, limpeza e migração coordenada de clientes/legado. Sem fallback para upload bruto quando flag ligada.
+
+
+## DEC — CAPTCHA opcional do Auth (12/12/2026)
+
+Usar Turnstile explícito e validação nativa Supabase Auth, sem chave secreta no cliente nem proxy. Token consumido uma vez por tentativa; expiração, erro e troca de formulário renovam o widget. OAuth Google permanece independente. Permitir apenas challenges.cloudflare.com em script/frame CSP, mantendo frame-ancestors none. Flag desligada por padrão. Habilitar globalmente no Auth pode bloquear clientes antigos, inclusive Android; testar staging e distribuir clientes antes de ativar. Não assumir compatibilidade de hostname localhost/WebView em produção.

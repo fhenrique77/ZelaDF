@@ -43,3 +43,8 @@ CI da etapa 3 aprovado nos workflows web/database e backend do commit 47cf8dd. N
 ## Etapa 5 — sanitização de imagens
 
 CI da etapa 4 aprovado (40da107). Endpoint autenticado de recodificação em memória, JPEG limpo, limite 4 MiB/25 MP, role de atestação restrito, proteção de associação/download e integração opcional web/Android. Contrato SQL com rollback em staging aprovado. Flags/gate desligados; migração não implantada. Upload direto ainda pode manter bytes privados sem atestação, mas não deve ser publicável quando gate ligado. Validar Storage real e legado antes de ativar; #46 permanece aberta. Sem uso de service_role na API.
+
+
+## Etapa 6 — Turnstile opcional
+
+CI da etapa 5 aprovado. Implementação de widget explícito sem dependência nova, token encaminhado ao Supabase Auth, renovação e falhas sem fallback, CSP restrita à origem oficial. Flag desligada. Ver `docs/TURNSTILE_ROLLOUT.md`. Não habilitar Auth antes de validação real e distribuição coordenada web/Android. #45 continua aberta; CAPTCHA não resolve sozinho SMS, recuperação, rate limits e enumeração.

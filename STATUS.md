@@ -122,3 +122,6 @@ O baseline remoto difere das onze migrations reconstruídas (inclusive push_toke
 
 
 **Defesa em profundidade — etapa 5:** CI da etapa 4 aprovado. Preparados recodificador Pillow, endpoint autenticado, integração opcional nos dois fluxos de upload, atestação privada e barreira de associação/download no banco, desativados por padrão. Contrato SQL em staging aprovado com rollback; CI e Storage HTTP real pendentes. Upload direto não atestado ainda pode ocupar bucket privado; não fecha ZDF-06 até rollout, validação e acervo legado.
+
+
+**Defesa em profundidade — etapa 6:** CI da etapa 5 aprovado (915095e). Turnstile opcional preparado para envio/verificação de OTP e login/cadastro por celular, preservando Google PKCE. Flag desligada, sem script carregado nessa condição; segredo não configurado. CI da etapa 6, integração real e validação Android pendentes. Não habilitar CAPTCHA no Auth até distribuição coordenada dos clientes compatíveis.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { PRIVACY_POLICY_URL } from "../lib/privacy"
 import { useAuth } from "./AuthProvider"
 import { otpRetrySeconds } from "./otpCooldown"
+import { TurnstileChallenge, turnstileEnabled } from "./TurnstileChallenge"
 
 type Tab = "google" | "email" | "phone"
 type PhoneMode = "login" | "signup"
@@ -24,6 +25,23 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const captchaEnabled = turnstileEnabled()
+  const captcha = useRef<string | null>(null)
+  const [challenge, setChallenge] = useState(0)
+  const renewChallenge = () => {
+    captcha.current = null
+    setChallenge(value => value + 1)
+  }
+  const takeCaptcha = (): string | undefined => {
+    if (!captchaEnabled) return undefined
+    const token = captcha.current
+    if (!token) {
+      setError("Conclua a verificação de segurança antes de continuar.")
+      return undefined
+    }
+    captcha.current = null
+    return token
+  }
 
   // E-mail OTP state
   const [email, setEmail] = useState("")
@@ -101,10 +119,12 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   // ── E-mail OTP ──
   const handleSendOtp = async () => {
     if (loading || !email.trim() || otpRetrySeconds() > 0) return
+    const proof = takeCaptcha()
+    if (captchaEnabled && !proof) return
     setLoading(true)
     clearError()
     try {
-      const { error: err } = await signInWithEmailOtp(email.trim())
+      const { error: err } = await (proof ? signInWithEmailOtp(email.trim(), proof) : signInWithEmailOtp(email.trim()))
       if (err) setError(err)
       else {
         setOtpSent(true)
@@ -113,6 +133,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
     } catch {
       setError("Não foi possível enviar o código. Tente novamente.")
     } finally {
+      if (captchaEnabled) renewChallenge()
       setRetrySeconds(otpRetrySeconds())
       setLoading(false)
     }
@@ -120,15 +141,18 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
 
   const handleVerifyOtp = async () => {
     if (loading || otpCode.length < EMAIL_CODE_MIN_LENGTH) return
+    const proof = takeCaptcha()
+    if (captchaEnabled && !proof) return
     setLoading(true)
     clearError()
     try {
-      const { error: err } = await verifyEmailOtp(email.trim(), otpCode.trim())
+      const { error: err } = await (proof ? verifyEmailOtp(email.trim(), otpCode.trim(), proof) : verifyEmailOtp(email.trim(), otpCode.trim()))
       if (err) setError(err)
       else onClose()
     } catch {
       setError("Não foi possível verificar o código. Tente novamente.")
     } finally {
+      if (captchaEnabled) renewChallenge()
       setLoading(false)
     }
   }
@@ -149,6 +173,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       setError("Use uma senha com pelo menos 8 caracteres.")
       return
     }
+    const proof = takeCaptcha()
+    if (captchaEnabled && !proof) return
     setLoading(true)
     clearError()
 
@@ -163,8 +189,9 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               formatted,
               enteredPassword,
               enteredName || undefined,
+              ...(proof ? [proof] as [string] : []),
             )
-          : await signInWithPhone(formatted, enteredPassword)
+          : await signInWithPhone(formatted, enteredPassword, ...(proof ? [proof] as [string] : []))
 
       if (err) setError(err)
       else onClose()
@@ -173,6 +200,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
         "Não foi possível entrar. Verifique a conexão e tente novamente.",
       )
     } finally {
+      if (captchaEnabled) renewChallenge()
       setLoading(false)
     }
   }
@@ -224,6 +252,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
             <button
               key={t.id}
               onClick={() => {
+                if (loading) return
+                if (captchaEnabled && t.id !== tab) renewChallenge()
                 setTab(t.id)
                 clearError()
               }}
@@ -359,6 +389,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               </button>
               <button
                 onClick={() => {
+                  if (captchaEnabled) renewChallenge()
                   setOtpSent(false)
                   setOtpCode("")
                   clearError()
@@ -441,6 +472,8 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => {
+                  if (loading) return
+                  if (captchaEnabled) renewChallenge()
                   setPhoneMode(phoneMode === "login" ? "signup" : "login")
                   clearError()
                 }}
@@ -453,6 +486,9 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
             </form>
           )}
 
+          {captchaEnabled && tab !== "google" && (
+            <TurnstileChallenge key={challenge} onToken={token => { captcha.current = token }} />
+          )}
           <p className="border-t border-line pt-3 text-center text-xs leading-relaxed text-ink/80">
             Seus dados de conta são usados para autenticação e não são exibidos
             como autoria pública. Consulte a{" "}
