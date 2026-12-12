@@ -155,6 +155,9 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [showMyReports, setShowMyReports] = useState(false)
+  // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
+  // mensagem de estado vazio voltam a ser as gerais do visitante.
+  const myReportsFilterActive = showMyReports && Boolean(user)
   const [refreshing, setRefreshing] = useState(false)
   const [querying, setQuerying] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -176,6 +179,12 @@ export default function App() {
   useEffect(() => {
     activeUserIdRef.current = user?.id
   }, [user?.id])
+
+  // Ao encerrar a sessão, o filtro é desligado de vez para não ressuscitar
+  // no próximo login.
+  useEffect(() => {
+    if (!authLoading && !user) setShowMyReports(false)
+  }, [authLoading, user])
 
   const invalidateReportQuery = useCallback(() => {
     loadRequestRef.current += 1
@@ -216,7 +225,7 @@ export default function App() {
         categories: [...activeCats],
         status: statusFilter === "todos" ? undefined : statusFilter,
         userId: user?.id,
-        onlyMine: showMyReports,
+        onlyMine: myReportsFilterActive,
         limit: REPORTS_PER_VIEWPORT,
       })
       if (requestId !== loadRequestRef.current) return
@@ -254,7 +263,7 @@ export default function App() {
     } catch (error) {
       if (requestId !== loadRequestRef.current) return
       if (
-        showMyReports &&
+        myReportsFilterActive &&
         error instanceof ReportServiceError &&
         error.code === "fetch_mine_unavailable"
       ) {
@@ -274,7 +283,7 @@ export default function App() {
         setQuerying(false)
       }
     }
-  }, [activeCats, queryBounds, showMyReports, statusFilter, user])
+  }, [activeCats, queryBounds, myReportsFilterActive, statusFilter, user])
 
   useEffect(() => {
     if (authLoading) return
@@ -721,7 +730,7 @@ export default function App() {
             onToggleCat={toggleCat}
             onStatus={setStatusFilter}
             onSelect={selectReport}
-            showMyReports={showMyReports}
+            showMyReports={myReportsFilterActive}
             onToggleMyReports={
               user ? () => setShowMyReports((current) => !current) : undefined
             }
@@ -1045,7 +1054,7 @@ export default function App() {
               onToggleCat={toggleCat}
               onStatus={setStatusFilter}
               onSelect={selectReport}
-              showMyReports={showMyReports}
+              showMyReports={myReportsFilterActive}
               onToggleMyReports={
                 user ? () => setShowMyReports((current) => !current) : undefined
               }
