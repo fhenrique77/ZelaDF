@@ -690,10 +690,7 @@ export default function App() {
             <span className="hidden sm:inline">Privacidade</span>
           </a>
 
-          <AccountDeletionEntry
-            authenticatedTriggerOnly
-            onContentChanged={() => setReloadRevision((value) => value + 1)}
-          />
+          <AccountDeletionEntry authenticatedTriggerOnly />
           {user ? (
             <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
           ) : (
