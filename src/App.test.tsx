@@ -398,7 +398,7 @@ describe("perfil e meus avisos", () => {
       "Você ainda não tem avisos nesta área do mapa.",
     )
     expect(sidebar.textContent).toContain(
-      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+      "Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área.",
     )
     expect(mocks.fetchReports).toHaveBeenLastCalledWith(
       expect.objectContaining({ onlyMine: false, userId: undefined }),
