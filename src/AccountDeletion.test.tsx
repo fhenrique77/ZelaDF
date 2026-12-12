@@ -136,6 +136,20 @@ describe("account deletion flow", () => {
     )
   })
 
+  it("does not show blocked-author management in the deletion dialog", async () => {
+    // Blocked authors are managed in the profile panel (see
+    // ProfilePanel.test.tsx); duplicating the section here confused the
+    // deletion flow.
+    await render()
+    await click("Solicitar exclusão da conta")
+    expect(container.textContent).toContain("Excluir conta e dados")
+    expect(container.textContent).not.toContain("Autores bloqueados")
+    expect(container.textContent).not.toContain("Desbloquear autores")
+    expect(container.textContent).not.toContain(
+      "Quero desbloquear todos os autores.",
+    )
+  })
+
   it("shows an existing request without submitting another", async () => {
     mocks.fetch.mockResolvedValue({ ...receipt, status: "in_review" })
     await render()

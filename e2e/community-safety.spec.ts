@@ -57,7 +57,14 @@ test("denuncia falha sem inventar protocolo; bloqueio e desbloqueio atualizam av
   await page
     .getByRole("button", { name: "Solicitar exclusão da conta" })
     .click()
-  const dialog = page.getByRole("dialog")
+  const deletionDialog = page.getByRole("dialog")
+  await expect(deletionDialog.getByText("Autores bloqueados")).toHaveCount(0)
+  await deletionDialog
+    .getByRole("button", { name: "Fechar solicitação de exclusão" })
+    .click()
+  await page.getByRole("button", { name: "Abrir perfil e meus avisos" }).click()
+  const dialog = page.getByRole("dialog", { name: "Perfil e meus avisos" })
+  await expect(dialog.getByText("Autores bloqueados")).toBeVisible()
   await dialog
     .getByRole("checkbox", { name: "Quero desbloquear todos os autores." })
     .check()
@@ -67,9 +74,7 @@ test("denuncia falha sem inventar protocolo; bloqueio e desbloqueio atualizam av
   await expect(dialog.getByRole("status")).toContainText(
     "Os autores foram desbloqueados.",
   )
-  await dialog
-    .getByRole("button", { name: "Fechar solicitação de exclusão" })
-    .click()
+  await dialog.getByRole("button", { name: "Fechar perfil" }).click()
   await openList(page, isMobile)
   await expect(
     page.getByRole("button", { name: /Iluminação de teste resolvida/ }),

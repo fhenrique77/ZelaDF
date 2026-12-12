@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { useAuth } from "./auth/AuthProvider"
 import { AuthModal } from "./auth/AuthModal"
 import { PRIVACY_POLICY_URL } from "./lib/privacy"
-import { CommunityBlocks } from "./CommunitySafety"
 import {
   fetchAccountDeletionRequest,
   requestAccountDeletion,
@@ -42,10 +41,8 @@ function clearIntent() {
 
 export function AccountDeletionEntry({
   authenticatedTriggerOnly = false,
-  onContentChanged = () => {},
 }: {
   authenticatedTriggerOnly?: boolean
-  onContentChanged?: () => void
 }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(hasIntent)
@@ -90,7 +87,6 @@ export function AccountDeletionEntry({
           // replace the dialog instance; visitors share the anonymous key.
           key={user?.id ?? "visitor"}
           onClose={close}
-          onContentChanged={onContentChanged}
         />
       )}
     </>
@@ -99,10 +95,9 @@ export function AccountDeletionEntry({
 
 type DialogProps = {
   onClose: () => void
-  onContentChanged: () => void
 }
 
-function AccountDeletionDialog({ onClose, onContentChanged }: DialogProps) {
+function AccountDeletionDialog({ onClose }: DialogProps) {
   const { user, loading: authLoading } = useAuth()
   const dialog = useRef<HTMLDialogElement>(null)
   const active = useRef(false)
@@ -299,7 +294,6 @@ function AccountDeletionDialog({ onClose, onContentChanged }: DialogProps) {
           </button>
         </div>
       )}
-      {user && <CommunityBlocks onChanged={onContentChanged} />}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
     </dialog>
   )
