@@ -38,5 +38,11 @@ jobs:
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
       - run: supabase db reset --local
       - run: supabase test db --local
+      - name: Test bounded security counter retention (local DB only)
+        env:
+          PGPASSWORD: postgres # Default disposable local Supabase database, not a remote credential.
+        run: >-
+          psql -X -h 127.0.0.1 -p 54322 -U postgres -d postgres
+          -v ON_ERROR_STOP=1 -f supabase/maintenance/test_prune_security_counters.sql
       - if: always()
         run: supabase stop --no-backup

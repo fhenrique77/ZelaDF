@@ -48,3 +48,8 @@ CI da etapa 4 aprovado (40da107). Endpoint autenticado de recodificação em mem
 ## Etapa 6 — Turnstile opcional
 
 CI da etapa 5 aprovado. Implementação de widget explícito sem dependência nova, token encaminhado ao Supabase Auth, renovação e falhas sem fallback, CSP restrita à origem oficial. Flag desligada. Ver `docs/TURNSTILE_ROLLOUT.md`. Não habilitar Auth antes de validação real e distribuição coordenada web/Android. #45 continua aberta; CAPTCHA não resolve sozinho SMS, recuperação, rate limits e enumeração.
+
+
+## Etapa 7 — release e validação operacional
+
+PR #58 integrado preservando oito commits, main 245489b com ambos workflows aprovados. Vercel web e APIs READY; três migrations aplicadas somente em staging, contratos pós-instalação aprovados. Concorrência SQL real aprovada em sessões distintas, sem fixtures residuais. Rotina de retenção bounded ensaiada e Cron ativo somente em staging a cada 15 minutos; execução automática de teste confirmada. Próximo passo: credenciais restritas e HTTP real. Detalhes e portões em [OPERACAO_SEGURANCA.md](OPERACAO_SEGURANCA.md). Produção Supabase preservada e flags desligadas; não declarar as proteções de banco operacionais em produção.
