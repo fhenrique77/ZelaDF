@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   request: vi.fn(),
   clearBlocks: vi.fn(),
+  blockCount: vi.fn(),
 }))
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({ user: mocks.user, loading: false }),
@@ -16,6 +17,7 @@ vi.mock("./auth/AuthProvider", () => ({
 vi.mock("./lib/communitySafety", () => ({
   blockReportAuthor: vi.fn(),
   clearCommunityBlocks: mocks.clearBlocks,
+  fetchCommunityBlockCount: mocks.blockCount,
   flagReport: vi.fn(),
   FLAG_REASONS: { spam: "Spam" },
 }))
@@ -71,6 +73,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   mocks.fetch.mockResolvedValue(null)
   mocks.clearBlocks.mockResolvedValue(undefined)
+  mocks.blockCount.mockResolvedValue(1)
   callbacks.onUpdateDisplayName.mockResolvedValue({ error: null })
   container = document.createElement("div")
   document.body.append(container)
@@ -347,6 +350,37 @@ describe("ProfilePanel", () => {
     await renderPanel(panelUser())
 
     expect(container.textContent).toContain("Autores bloqueados")
+    expect(container.textContent).toContain("Você bloqueou 1 autor.")
+    expect(button("Desbloquear autores")).toBeTruthy()
+  })
+
+  it("mostra o estado vazio e oculta o desbloqueio sem autores bloqueados", async () => {
+    mocks.blockCount.mockResolvedValue(0)
+    await renderPanel(panelUser())
+
+    expect(container.textContent).toContain("Autores bloqueados")
+    expect(container.textContent).toContain(
+      "Você não bloqueou nenhum autor.",
+    )
+    expect(container.textContent).not.toContain(
+      "Quero desbloquear todos os autores.",
+    )
+    expect(
+      [...container.querySelectorAll("button")].some((element) =>
+        element.textContent?.includes("Desbloquear autores"),
+      ),
+    ).toBe(false)
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  })
+
+  it("mantém os controles quando a contagem de bloqueios é desconhecida", async () => {
+    mocks.blockCount.mockResolvedValue(null)
+    await renderPanel(panelUser())
+
+    expect(container.textContent).toContain("Autores bloqueados")
+    expect(container.textContent).not.toContain(
+      "Você não bloqueou nenhum autor.",
+    )
     expect(button("Desbloquear autores")).toBeTruthy()
   })
 
@@ -363,5 +397,8 @@ describe("ProfilePanel", () => {
     expect(mocks.clearBlocks).toHaveBeenCalledOnce()
     expect(callbacks.onBlocksChanged).toHaveBeenCalledOnce()
     expect(container.textContent).toContain("Os autores foram desbloqueados.")
+    expect(container.textContent).toContain(
+      "Você não bloqueou nenhum autor.",
+    )
   })
 })
