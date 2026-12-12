@@ -67,8 +67,17 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   }, [user, onClose])
 
   // Phone state
-  const [phone, setPhone] = useState("")
-  const [password, setPassword] = useState("")
+  //
+  // Celular e senha são propositadamente não controlados: o navegador pode
+  // preencher esses campos (gerenciador de senhas) sem disparar evento
+  // input, então nenhum estado do React refletiria o valor preenchido. Se
+  // cada tecla digitada na senha re-renderizasse o modal reaplicando
+  // defaultValue, o valor preenchido automaticamente poderia ser perdido e
+  // o primeiro envio pararia na validação nativa ("Preencha este campo.").
+  // O envio já lê os valores do DOM via FormData (handlePhone), então não
+  // há estado para espelhar aqui. O nome do cadastro é a exceção: ele
+  // precisa sobreviver à troca entre "Entrar" e "Criar agora", que
+  // desmonta o campo, por isso continua espelhado em estado.
   const [name, setName] = useState("")
   const [phoneMode, setPhoneMode] = useState<PhoneMode>("login")
 
@@ -377,8 +386,6 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   type="tel"
                   name="phone"
                   required
-                  defaultValue={phone}
-                  onInput={(e) => setPhone(e.currentTarget.value)}
                   autoComplete="tel"
                   placeholder="61999999999"
                   className={inputCls}
@@ -413,8 +420,6 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   name="password"
                   required
                   minLength={phoneMode === "signup" ? 8 : undefined}
-                  defaultValue={password}
-                  onInput={(e) => setPassword(e.currentTarget.value)}
                   autoComplete={
                     phoneMode === "signup" ? "new-password" : "current-password"
                   }

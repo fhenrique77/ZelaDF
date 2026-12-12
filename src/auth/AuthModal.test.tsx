@@ -204,6 +204,36 @@ describe("login por celular com colar/preenchimento automático", () => {
     )
   })
 
+  it("mantém o celular preenchido automaticamente ao digitar a senha", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    const passwordInput = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )!
+
+    // Preenchimento automático do navegador: define o valor sem disparar
+    // evento input, então o estado do React continua vazio. O número aqui é
+    // fictício, só para reproduzir o preenchimento; não é uma credencial.
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(phoneInput, "61999999999")
+
+    // Digitar a senha re-renderiza o modal e não pode apagar o celular.
+    await setInput(passwordInput, "senha123")
+
+    expect(phoneInput.value).toBe("61999999999")
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+    )
+  })
+
   it("expõe autoComplete para celular e senha", async () => {
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
     await act(async () => button("Celular").click())
