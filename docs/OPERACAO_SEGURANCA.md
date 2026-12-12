@@ -16,7 +16,28 @@ Fixtures exclusivamente sintéticas, ambiente vazio antes do ensaio. Duas chamad
 
 Arquivo `supabase/maintenance/prune_security_counters.sql`: remove eventos de voto estritamente anteriores a 65 minutos e buckets cuja janela começou antes dos três minutos anteriores à janela atual. Margem adicional preserva quota em vigor; lotes independentes limitados a 1000, SKIP LOCKED evita esperar por linhas ocupadas. Nenhuma escrita em Auth, reports, votes ou Storage. Executar administrativamente com statement_timeout de 5s e lock_timeout de 1s. O teste `supabase/maintenance/test_prune_security_counters.sql` exige banco isolado sem contas ou contadores (seed de demonstração permitido) e usa rollback. O job database do CI executa esse teste explicitamente em PostgreSQL local descartável; não acessa ambiente remoto. Ensaio real em staging aprovou 1001 eventos vencidos, dois próximos à janela, três buckets; primeiro lote removeu 1000 eventos, segundo o restante vencido, preservando os válidos. Execução operacional sem fixtures retornou 0/0.
 
-Próximo passo após revisão/CI: instalar pg_cron somente no staging (disponível 1.6.4, não instalado), agendar a consulta revisada a cada 15 min pelo painel Cron com timeouts de sessão, conferir histórico da primeira execução. Sem serviço externo nem mudança de plano. Limitar histórico do job, monitorar duração, tamanho da tabela e eventual backlog; revisar índice global em created_at se necessário. Cadência inicial proposta, não garantia absoluta de retenção sob falhas/volume; não instalar em produção antes dos portões. Para rollback, desativar/remover exclusivamente o job de limpeza, nunca apagar outros jobs ou desinstalar a extensão indiscriminadamente. Até configurar Cron, executar manualmente quando necessário. Não configurar job de keepalive para staging.
+### Agendamento confirmado em staging (12/12/2026)
+
+- CI do PR #63, head `a379f41`, workflow Application checks 49033238365: web e database aprovados, inclusive o teste de retenção.
+- Supabase staging `ahtmepecmdpxasbadusm`: extensão pg_cron 1.6.4 instalada por operação administrativa `enable_security_maintenance_cron` (histórico remoto 20261212223534, não promover como migration de aplicação nem repetir db push).
+- Job `zeladf-security-counter-retention`, ID 1, ativo, schedule definitivo `*/15 * * * *`, banco postgres, executor administrativo postgres. Executa o SQL versionado em `supabase/maintenance/prune_security_counters.sql` precedido por `SET statement_timeout = '5s'; SET lock_timeout = '1s';`. Sem HTTP, chave ou credencial na definição. As roles anon/authenticated não possuem USAGE no schema cron.
+- Ensaio controlado com cadência temporária de 10 s, revertida para 15 min na mesma sessão operacional: primeira execução automática `succeeded` às 19:36:03 BRT, aproximadamente 9 ms. Bucket sintético expirado removido e bucket ativo com 29 hits preservado. Ambos removidos após o ensaio; zero contas, avisos, eventos de voto e buckets restantes. Última consulta: 2 execuções bem-sucedidas e 0 falhas, um único job ativo. O ciclo definitivo de 15 min ainda não foi observado; configuração confirmada.
+- Produção confirmada sem pg_cron e sem as novas tabelas de segurança. Nenhum plano pago ou serviço externo contratado.
+
+### Operação e rollback
+
+Consultar `cron.job` e `cron.job_run_details` somente para o job acima. Monitorar duração, tamanho de tabelas, backlog e crescimento do histórico; preparar retenção do próprio histórico do job, sem afetar outros jobs. Cadência de 15 min não é garantia absoluta de retenção sob falha ou volume. A operação pode atrasar se o projeto estiver pausado. Não criar job de keepalive.
+
+Para desativar exclusivamente esse job, executar no projeto de staging identificado:
+
+```sql
+SELECT cron.alter_job(
+  job_id := (SELECT jobid FROM cron.job WHERE jobname = 'zeladf-security-counter-retention'),
+  active := false
+);
+```
+
+Não desinstalar a extensão indiscriminadamente nem apagar outros jobs. Antes de replicar em produção, cumprir backup/restauração, reconciliação do histórico e validação de privilégios, capacidade e retenção. O executor atual é administrativo; revisar opção de papel de manutenção restrito antes de promoção.
 
 ## Portões pendentes
 
