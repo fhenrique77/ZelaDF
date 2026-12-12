@@ -48,3 +48,8 @@ Não desinstalar a extensão indiscriminadamente nem apagar outros jobs. Antes d
 - #44, #45, #46 e #47 continuam abertas; PRs não relacionados fora do escopo.
 
 Referências: https://supabase.com/docs/guides/cron/install ; https://supabase.com/docs/guides/cron/quickstart ; https://supabase.com/docs/guides/platform/backups
+
+
+## Logins dedicados preparados
+
+Cron definitivo observado às 19:45 BRT, 3 sucessos/0 falhas. PR #63 integrado. Dois papéis de login desabilitados provisionados em staging, permissões e negações ensaiadas com rollback. Nenhuma senha emitida; falta host exato do transaction pooler e validação TLS. Ver [procedimento](LOGINS_SEGURANCA_STAGING.md). Flags continuam desligadas.
