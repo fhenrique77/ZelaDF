@@ -381,6 +381,41 @@ describe("perfil e meus avisos", () => {
       expect.objectContaining({ onlyMine: false }),
     )
   })
+
+  it("encerra o filtro Meus avisos ao sair e mostra o estado vazio genérico", async () => {
+    serverReports = []
+    await render()
+    const sidebar = container.querySelector("aside")!
+    await click(button("Meus avisos", sidebar))
+    expect(sidebar.textContent).toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+
+    mocks.auth.user = null
+    await render()
+
+    expect(sidebar.textContent).not.toContain(
+      "Você ainda não tem avisos nesta área do mapa.",
+    )
+    expect(sidebar.textContent).toContain(
+      "Nenhum aviso com esses filtros. Seja o primeiro a reportar um problema nesta área.",
+    )
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: false, userId: undefined }),
+    )
+    expect(
+      [...sidebar.querySelectorAll("button")].some((element) =>
+        element.textContent?.includes("Meus avisos"),
+      ),
+    ).toBe(false)
+
+    // O filtro não ressuscita no próximo login: a sessão nova começa geral.
+    mocks.auth.user = { id: "test-user" }
+    await render()
+    expect(button("Meus avisos", sidebar).getAttribute("aria-pressed")).toBe(
+      "false",
+    )
+  })
 })
 
 describe("troca de aviso e edição", () => {
