@@ -10,6 +10,68 @@ type PhoneMode = "login" | "signup"
 const EMAIL_CODE_MIN_LENGTH = 6
 const EMAIL_CODE_MAX_LENGTH = 10
 
+// Máscara brasileira progressiva: "(61) 99999-9999" (celular) ou
+// "(61) 3333-4444" (fixo). Aceita colar com ou sem o código do país.
+// Um "+" de outro país é preservado como digitado, como antes da máscara.
+export function formatBrazilianPhone(value: string): string {
+  let digits = value.replace(/\D/g, "")
+  if (value.trimStart().startsWith("+") && !digits.startsWith("55")) {
+    return value
+  }
+  // Código do país colado/preenchido: "+55" + DDD + número passa de 11
+  // dígitos; um DDD 55 nacional tem no máximo 11 e não é removido.
+  if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2)
+  digits = digits.slice(0, 11)
+  if (digits.length <= 2) return digits ? `(${digits}` : ""
+  const area = digits.slice(0, 2)
+  const rest = digits.slice(2)
+  // Até 10 dígitos o hífen fica após 4 (fixo); no 11º ele anda uma casa
+  // para o formato de celular com 5 dígitos antes do hífen.
+  const splitAt = digits.length === 11 ? 5 : 4
+  if (rest.length <= splitAt) return `(${area}) ${rest}`
+  return `(${area}) ${rest.slice(0, splitAt)}-${rest.slice(splitAt)}`
+}
+
+// Formata escrevendo direto no DOM, sem estado do React: o campo continua
+// não controlado (ver comentário do estado do celular abaixo), então um
+// valor preenchido pelo gerenciador de senhas sem evento input não é
+// apagado nem corrompido, e digitar a senha não re-renderiza nada aqui.
+// Só roda em input/blur do próprio campo de celular.
+function applyPhoneMask(input: HTMLInputElement) {
+  const before = input.value
+  const formatted = formatBrazilianPhone(before)
+  if (formatted === before) return
+  const caret = input.selectionStart ?? before.length
+  let digitsBeforeCaret = before.slice(0, caret).replace(/\D/g, "").length
+  // Desconta o código do país removido pela máscara, se houver.
+  const allDigits = before.replace(/\D/g, "")
+  if (allDigits.length > 11 && allDigits.startsWith("55")) {
+    digitsBeforeCaret = Math.max(0, digitsBeforeCaret - 2)
+  }
+  input.value = formatted
+  // Recoloca o cursor após a mesma quantidade de dígitos de antes, para
+  // editar no meio do número não jogar o cursor para o fim.
+  let position = formatted.length
+  if (digitsBeforeCaret === 0) {
+    position = 0
+  } else {
+    let seen = 0
+    for (let index = 0; index < formatted.length; index++) {
+      if (/\d/.test(formatted[index])) seen++
+      if (seen === digitsBeforeCaret) {
+        position = index + 1
+        break
+      }
+    }
+  }
+  try {
+    input.setSelectionRange(position, position)
+  } catch {
+    // Alguns navegadores não permitem seleção neste tipo de campo; o
+    // valor mascarado já foi aplicado, que é o que importa.
+  }
+}
+
 export function AuthModal({ onClose }: { onClose: () => void }) {
   const {
     user,
@@ -178,9 +240,15 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
     setLoading(true)
     clearError()
 
+    // O campo exibe a máscara "(61) 99999-9999"; o envio continua sendo
+    // só dígitos com código do país, como o Supabase espera. Um "+55"
+    // colado/preenchido com pontuação também é reduzido a dígitos.
+    const digits = number.replace(/\D/g, "")
+    const national =
+      digits.length > 11 && digits.startsWith("55") ? digits.slice(2) : digits
     const formatted = number.startsWith("+")
-      ? number
-      : `+55${number.replace(/\D/g, "")}`
+      ? `+${digits}`
+      : `+55${national}`
 
     try {
       const { error: err } =
@@ -418,7 +486,10 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   name="phone"
                   required
                   autoComplete="tel"
-                  placeholder="61999999999"
+                  inputMode="tel"
+                  placeholder="(61) 99999-9999"
+                  onInput={(e) => applyPhoneMask(e.currentTarget)}
+                  onBlur={(e) => applyPhoneMask(e.currentTarget)}
                   className={inputCls}
                 />
               </label>
