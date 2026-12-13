@@ -96,7 +96,11 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="ZelaDF API", lifespan=lifespan)
+# No interactive docs/OpenAPI schema in production: the API contract is
+# documented in backend/README.md, and /docs would bypass the /api/v1/
+# rate-limit and request-boundary layers.
+app = FastAPI(title="ZelaDF API", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 # Inside request_context and CORS: preserve error envelope, request ID and headers.
 app.add_middleware(RequestBoundary, max_body=MAX_JSON_BODY)
 def logged_client_build(request: Request):
@@ -134,6 +138,14 @@ async def request_context(request: Request, call_next):
                 log.error("unhandled_api_failure")
                 response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
     response.headers["X-Request-ID"] = request.state.request_id
+    # JSON API: nothing here should be framed, sniffed or loaded as a document.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    )
     # Reads can include ownership, private votes and account-specific visibility.
     if request.url.path.startswith("/api/v1/"):
         response.headers["Cache-Control"] = "no-store"
@@ -141,10 +153,35 @@ async def request_context(request: Request, call_next):
     return response
 
 
+def valid_cors_origins(raw: str):
+    """Exact origins only; a wildcard or plain-HTTP origin disables CORS.
+
+    Bearer tokens are not cookies, but a misconfigured ``*``/``http://``
+    origin would still let any site drive authenticated browsers' requests
+    and read responses. ``https://localhost`` is the Capacitor WebView
+    origin; ``http://localhost`` is accepted for local development only.
+    """
+    origins = []
+    for item in raw.split(","):
+        origin = item.strip()
+        if not origin:
+            continue
+        parsed = urlparse(origin)
+        local = parsed.hostname in ("localhost", "127.0.0.1")
+        if (parsed.scheme not in ("https", "http") or not parsed.hostname
+                or parsed.username or parsed.password or parsed.path not in ("", "/")
+                or parsed.query or parsed.fragment
+                or (parsed.scheme == "http" and not local)):
+            log.error("api_cors_origins_invalid")
+            return []
+        origins.append(origin.rstrip("/"))
+    return origins
+
+
 # Keep CORS outermost so errors returned by request_context retain CORS headers.
-origins = [item.strip() for item in os.getenv("API_CORS_ORIGINS", "").split(",") if item.strip()]
+origins = valid_cors_origins(os.getenv("API_CORS_ORIGINS", ""))
 if origins:
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Idempotency-Key", "Content-Type", "X-ZelaDF-Client"], allow_credentials=False)
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Idempotency-Key", "Content-Type", "X-ZelaDF-Client"], allow_credentials=False, expose_headers=["Retry-After", "X-Request-ID"])
 
 
 def error_response(request: Request, error: ApiFailure):
@@ -167,14 +204,26 @@ async def health():
     return {"ok": True}
 
 
+# /ready is public and unauthenticated; cache the upstream Auth health
+# result briefly so it cannot be used to amplify requests at Supabase.
+_ready_cache = {"checked_at": 0.0, "ok": False}
+
+
 @app.get("/ready")
 async def ready(request: Request):
+    now = time.monotonic()
+    if now - _ready_cache["checked_at"] < 5:
+        if _ready_cache["ok"]:
+            return {"ok": True}
+        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.")
     url, key = settings()
     try:
         response = await request.app.state.http.get(f"{url}/auth/v1/health", headers={"apikey": key})
         response.raise_for_status()
     except httpx.HTTPError as exc:
+        _ready_cache.update(checked_at=now, ok=False)
         raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+    _ready_cache.update(checked_at=now, ok=True)
     return {"ok": True}
 
 
