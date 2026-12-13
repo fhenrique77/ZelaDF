@@ -13,23 +13,36 @@ const EMAIL_CODE_MAX_LENGTH = 10
 // Máscara brasileira progressiva: "(61) 99999-9999" (celular) ou
 // "(61) 3333-4444" (fixo). Aceita colar com ou sem o código do país.
 // Um "+" de outro país é preservado como digitado, como antes da máscara.
-export function formatBrazilianPhone(value: string): string {
-  let digits = value.replace(/\D/g, "")
-  if (value.trimStart().startsWith("+") && !digits.startsWith("55")) {
-    return value
+// Só remove código de país explícito em um número brasileiro completo.
+function nationalDigits(value: string): string | null {
+  const digits = value.replace(/\D/g, "")
+  if (!/^[+\d\s()-]+$/.test(value)) return null
+  if (value.trimStart().startsWith("+")) {
+    return /^55\d{10,11}$/.test(digits) ? digits.slice(2) : null
   }
-  // Código do país colado/preenchido: "+55" + DDD + número passa de 11
-  // dígitos; um DDD 55 nacional tem no máximo 11 e não é removido.
-  if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2)
-  digits = digits.slice(0, 11)
+  return digits.length <= 11 ? digits : null
+}
+
+export function formatBrazilianPhone(value: string): string {
+  const digits = nationalDigits(value)
+  // Não truncar números inválidos nem converter prefixos internacionais incompletos.
+  if (digits === null) return value
   if (digits.length <= 2) return digits ? `(${digits}` : ""
   const area = digits.slice(0, 2)
   const rest = digits.slice(2)
-  // Até 10 dígitos o hífen fica após 4 (fixo); no 11º ele anda uma casa
-  // para o formato de celular com 5 dígitos antes do hífen.
   const splitAt = digits.length === 11 ? 5 : 4
   if (rest.length <= splitAt) return `(${area}) ${rest}`
   return `(${area}) ${rest.slice(0, splitAt)}-${rest.slice(splitAt)}`
+}
+
+function normalizePhone(value: string): string | null {
+  if (!/^[+\d\s()-]+$/.test(value) || value.slice(1).includes("+")) return null
+  const digits = value.replace(/\D/g, "")
+  if (value.startsWith("+") && !digits.startsWith("55")) {
+    return /^[1-9]\d{6,14}$/.test(digits) ? `+${digits}` : null
+  }
+  const national = nationalDigits(value)
+  return national && /^\d{10,11}$/.test(national) ? `+55${national}` : null
 }
 
 // Formata escrevendo direto no DOM, sem estado do React: o campo continua
@@ -45,7 +58,7 @@ function applyPhoneMask(input: HTMLInputElement) {
   let digitsBeforeCaret = before.slice(0, caret).replace(/\D/g, "").length
   // Desconta o código do país removido pela máscara, se houver.
   const allDigits = before.replace(/\D/g, "")
-  if (allDigits.length > 11 && allDigits.startsWith("55")) {
+  if (before.trimStart().startsWith("+") && /^55\d{10,11}$/.test(allDigits)) {
     digitsBeforeCaret = Math.max(0, digitsBeforeCaret - 2)
   }
   input.value = formatted
@@ -235,20 +248,15 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       setError("Use uma senha com pelo menos 8 caracteres.")
       return
     }
+    const formatted = normalizePhone(number)
+    if (!formatted) {
+      setError("Informe um telefone válido com DDD ou código internacional.")
+      return
+    }
     const proof = takeCaptcha()
     if (captchaEnabled && !proof) return
     setLoading(true)
     clearError()
-
-    // O campo exibe a máscara "(61) 99999-9999"; o envio continua sendo
-    // só dígitos com código do país, como o Supabase espera. Um "+55"
-    // colado/preenchido com pontuação também é reduzido a dígitos.
-    const digits = number.replace(/\D/g, "")
-    const national =
-      digits.length > 11 && digits.startsWith("55") ? digits.slice(2) : digits
-    const formatted = number.startsWith("+")
-      ? `+${digits}`
-      : `+55${national}`
 
     try {
       const { error: err } =
