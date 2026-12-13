@@ -22,10 +22,12 @@ const mocks = vi.hoisted(() => ({
   changeReportStatus: vi.fn(),
   fetchOperatorAccess: vi.fn(),
   fetchReportStatusHistory: vi.fn(),
+  view: { lat: -15.79, lng: -47.88, zoom: 12 },
   map: {
     flyTo: vi.fn(),
-    getZoom: () => 12,
-    getCenter: () => ({ lat: -15.79, lng: -47.88 }),
+    setView: vi.fn(),
+    getZoom: () => mocks.view.zoom,
+    getCenter: () => ({ lat: mocks.view.lat, lng: mocks.view.lng }),
     getBounds: () => ({
       getSouth: () => -16,
       getNorth: () => -15,
@@ -36,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   mapClick: null as
     | ((e: { latlng: { lat: number; lng: number } }) => void)
     | null,
+  mapEvents: {} as Record<string, () => void>,
 }))
 
 vi.mock("react-leaflet", () => ({
@@ -62,10 +65,14 @@ vi.mock("react-leaflet", () => ({
   useMap: () => mocks.map,
   useMapEvents: (events: {
     click?: (e: { latlng: { lat: number; lng: number } }) => void
+    moveend?: () => void
+    zoomend?: () => void
   }) => {
     // Guarda o clique do MapController para o teste do toque no mapa;
     // o observador de viewport não registra clique e não sobrescreve.
     if (events.click) mocks.mapClick = events.click
+    if (events.moveend) mocks.mapEvents.moveend = events.moveend
+    if (events.zoomend) mocks.mapEvents.zoomend = events.zoomend
     return mocks.map
   },
 }))
@@ -91,6 +98,7 @@ vi.mock("./lib/communitySafety", async (importOriginal) => ({
 
 import App from "./App"
 import { ReportServiceError } from "./lib/reportService"
+import { fetchAccountDeletionRequest } from "./lib/accountDeletion"
 
 function deferred<T>() {
   let resolve = (_value: T): void => {
@@ -210,6 +218,8 @@ beforeEach(() => {
     }),
   )
   mocks.auth.user = { id: "test-user" }
+  mocks.view = { lat: -15.79, lng: -47.88, zoom: 12 }
+  mocks.mapEvents = {}
   serverReports = [{ ...reportA }, { ...reportB }]
   serverVotes = new Set()
   mocks.fetchReports.mockImplementation(async () => response())
@@ -897,5 +907,93 @@ describe("marcar local por coordenadas", () => {
 
     expect(container.textContent).toContain("A latitude informada é inválida.")
     expect(container.textContent).not.toContain("Publicar aviso")
+  })
+})
+
+describe("vista do mapa ao fechar overlays", () => {
+  beforeEach(() => {
+    // resetAllMocks apaga a implementação definida no vi.mock.
+    vi.mocked(fetchAccountDeletionRequest).mockResolvedValue(null)
+    // jsdom não implementa o diálogo modal nativo usado pela exclusão.
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
+      HTMLDialogElement.prototype.close = function () {
+        this.open = false
+      }
+    }
+  })
+
+  async function zoomToPoint() {
+    await render()
+    mocks.view = { lat: -15.7939, lng: -47.8828, zoom: 15 }
+    await act(async () => mocks.mapEvents.zoomend())
+    mocks.map.setView.mockClear()
+  }
+
+  function simulateViewReset() {
+    // Reproduz o efeito visto ao vivo: a vista volta à geral do DF.
+    mocks.view = { lat: -15.79, lng: -47.88, zoom: 12 }
+  }
+
+  it("fechar a exclusão pelo X restaura o zoom e a área aproximada", async () => {
+    await zoomToPoint()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Solicitar exclusão da conta"]',
+      )!,
+    )
+    simulateViewReset()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar solicitação de exclusão"]',
+      )!,
+    )
+
+    expect(mocks.map.setView).toHaveBeenCalledTimes(1)
+    expect(mocks.map.setView).toHaveBeenCalledWith(
+      [-15.7939, -47.8828],
+      15,
+      { animate: false },
+    )
+  })
+
+  it("fechar o perfil também restaura a vista do mapa", async () => {
+    await zoomToPoint()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    simulateViewReset()
+    await click(
+      profilePanel().querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar perfil"]',
+      )!,
+    )
+
+    expect(mocks.map.setView).toHaveBeenCalledTimes(1)
+    expect(mocks.map.setView).toHaveBeenCalledWith(
+      [-15.7939, -47.8828],
+      15,
+      { animate: false },
+    )
+  })
+
+  it("não mexe no mapa quando a vista não mudou durante o overlay", async () => {
+    await zoomToPoint()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Solicitar exclusão da conta"]',
+      )!,
+    )
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar solicitação de exclusão"]',
+      )!,
+    )
+
+    expect(mocks.map.setView).not.toHaveBeenCalled()
   })
 })
