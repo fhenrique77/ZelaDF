@@ -329,7 +329,7 @@ describe("login por celular com colar/preenchimento automático", () => {
     const phoneInput = container.querySelector<HTMLInputElement>('input[type="tel"]')!
     const password = container.querySelector<HTMLInputElement>('input[type="password"]')!
     await setInput(password, "senha123")
-    for (const value of ["+55", "619999999999", "(55) 99999-99999", "+55 61 9999999999"]) {
+    for (const value of ["+55", "619999999999", "(55) 99999-99999", "+55 61 9999999999", "61+999999999"]) {
       await setInput(phoneInput, value)
       expect(phoneInput.value).toBe(value)
       await act(async () => button("Entrar").click())

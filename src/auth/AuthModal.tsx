@@ -16,7 +16,7 @@ const EMAIL_CODE_MAX_LENGTH = 10
 // Só remove código de país explícito em um número brasileiro completo.
 function nationalDigits(value: string): string | null {
   const digits = value.replace(/\D/g, "")
-  if (!/^[+\d\s()-]+$/.test(value)) return null
+  if (!/^[+\d\s()-]+$/.test(value) || value.trimStart().slice(1).includes("+")) return null
   if (value.trimStart().startsWith("+")) {
     return /^55\d{10,11}$/.test(digits) ? digits.slice(2) : null
   }
