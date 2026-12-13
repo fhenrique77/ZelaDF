@@ -37,6 +37,7 @@ const expectedMigrations = [
   "20261212000200_api_rate_limit.sql",
   "20261212000300_photo_attestation.sql",
   "20261212000400_community_block_count.sql",
+  "20261212000500_least_privilege_history_push.sql",
 ]
 
 describe("Supabase migration structure", () => {

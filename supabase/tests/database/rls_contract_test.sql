@@ -461,10 +461,10 @@ select results_eq(
   'the transition creates one history entry'
 );
 
-select results_eq(
+select throws_ok(
   $$select changed_by from public.report_status_history where report_id = '10000000-0000-0000-0000-000000000001'$$,
-  array['20000000-0000-0000-0000-000000000003'::uuid],
-  'the history records the authenticated operator'
+  '42501', null,
+  'operators cannot read the internal operator id from history'
 );
 
 select lives_ok(
