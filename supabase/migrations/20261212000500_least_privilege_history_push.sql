@@ -21,9 +21,20 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  -- Runs after reassign_push_token_before_insert (alphabetical trigger
-  -- order), so a token moved from another account is already removed.
-  IF (SELECT count(*) FROM public.push_tokens WHERE user_id = NEW.user_id) >= 10 THEN
+  -- AFTER INSERT: an upsert refreshing an existing token does not grow
+  -- the quota. For privileged ownership changes, check the destination.
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.user_id = NEW.user_id THEN RETURN NEW; END IF;
+  END IF;
+  -- Serialize growth per account; the subsequent VOLATILE function query
+  -- obtains a fresh READ COMMITTED snapshot after acquiring the lock.
+  -- Reject stronger snapshot isolation rather than count stale rows.
+  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE SQLSTATE '40001' USING MESSAGE = 'Push token registration requires read committed';
+  END IF;
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('zeladf:push-quota:' || NEW.user_id::text, 0));
+  IF (SELECT count(*) FROM public.push_tokens WHERE user_id = NEW.user_id) > 10 THEN
     RAISE SQLSTATE 'PT429' USING MESSAGE = 'Push token quota exceeded';
   END IF;
   RETURN NEW;
@@ -35,6 +46,6 @@ REVOKE ALL ON FUNCTION zeladf_private.enforce_push_token_quota()
 
 DROP TRIGGER IF EXISTS zz_enforce_push_token_quota ON public.push_tokens;
 CREATE TRIGGER zz_enforce_push_token_quota
-  BEFORE INSERT ON public.push_tokens
+  AFTER INSERT OR UPDATE OF user_id ON public.push_tokens
   FOR EACH ROW
   EXECUTE FUNCTION zeladf_private.enforce_push_token_quota();
