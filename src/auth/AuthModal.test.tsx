@@ -234,6 +234,115 @@ describe("login por celular com colar/preenchimento automático", () => {
     )
   })
 
+  it("aplica a máscara brasileira enquanto digita e envia só dígitos", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    expect(phoneInput.placeholder).toBe("(61) 99999-9999")
+
+    await setInput(phoneInput, "6")
+    expect(phoneInput.value).toBe("(6")
+    await setInput(phoneInput, "(619")
+    expect(phoneInput.value).toBe("(61) 9")
+    await setInput(phoneInput, "(61) 99999")
+    expect(phoneInput.value).toBe("(61) 9999-9")
+    await setInput(phoneInput, "(61) 9999-9999")
+    expect(phoneInput.value).toBe("(61) 9999-9999")
+    // O 11º dígito anda o hífen para o formato de celular.
+    await setInput(phoneInput, "(61) 9999-99999")
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+
+    await setInput(
+      container.querySelector('input[type="password"]')!,
+      "senha123",
+    )
+    // Digitar a senha não apaga nem desmascara o celular.
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+    )
+  })
+
+  it("mascara número colado com código do país e número fixo", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+
+    await setInput(phoneInput, "+55 61 99999-9999")
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+
+    await setInput(phoneInput, "6133334444")
+    expect(phoneInput.value).toBe("(61) 3333-4444")
+    await setInput(
+      container.querySelector('input[type="password"]')!,
+      "senha123",
+    )
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith(
+      "+556133334444",
+      "senha123",
+    )
+  })
+
+  it("mantém a máscara após erro de senha e formata autofill no blur", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: "Senha incorreta." })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    const passwordInput = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )!
+
+    // Autofill sem evento input: valor cru sobrevive à digitação da senha
+    // (regressão do PR #52) e só ganha máscara ao sair do campo.
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(phoneInput, "61999999999")
+    await setInput(passwordInput, "senha123")
+    expect(phoneInput.value).toBe("61999999999")
+    await act(async () => {
+      phoneInput.focus()
+      phoneInput.blur()
+    })
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith(
+      "+5561999999999",
+      "senha123",
+    )
+    expect(container.textContent).toContain("Senha incorreta.")
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+  })
+
+  it("preserva prefixo internacional parcial e não trunca números inválidos", async () => {
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput = container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    const password = container.querySelector<HTMLInputElement>('input[type="password"]')!
+    await setInput(password, "senha123")
+    for (const value of ["+55", "619999999999", "(55) 99999-99999", "+55 61 9999999999", "61+999999999"]) {
+      await setInput(phoneInput, value)
+      expect(phoneInput.value).toBe(value)
+      await act(async () => button("Entrar").click())
+      expect(mocks.signInWithPhone).not.toHaveBeenCalled()
+      expect(container.textContent).toContain("Informe um telefone válido")
+    }
+    mocks.signInWithPhone.mockResolvedValue({ error: null })
+    await setInput(phoneInput, "+55 55 99999-9999")
+    expect(phoneInput.value).toBe("(55) 99999-9999")
+    await act(async () => button("Entrar").click())
+    expect(mocks.signInWithPhone).toHaveBeenCalledWith("+5555999999999", "senha123")
+  })
+
   it("expõe autoComplete para celular e senha", async () => {
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
     await act(async () => button("Celular").click())

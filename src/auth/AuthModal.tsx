@@ -10,6 +10,81 @@ type PhoneMode = "login" | "signup"
 const EMAIL_CODE_MIN_LENGTH = 6
 const EMAIL_CODE_MAX_LENGTH = 10
 
+// Máscara brasileira progressiva: "(61) 99999-9999" (celular) ou
+// "(61) 3333-4444" (fixo). Aceita colar com ou sem o código do país.
+// Um "+" de outro país é preservado como digitado, como antes da máscara.
+// Só remove código de país explícito em um número brasileiro completo.
+function nationalDigits(value: string): string | null {
+  const digits = value.replace(/\D/g, "")
+  if (!/^[+\d\s()-]+$/.test(value) || value.trimStart().slice(1).includes("+")) return null
+  if (value.trimStart().startsWith("+")) {
+    return /^55\d{10,11}$/.test(digits) ? digits.slice(2) : null
+  }
+  return digits.length <= 11 ? digits : null
+}
+
+export function formatBrazilianPhone(value: string): string {
+  const digits = nationalDigits(value)
+  // Não truncar números inválidos nem converter prefixos internacionais incompletos.
+  if (digits === null) return value
+  if (digits.length <= 2) return digits ? `(${digits}` : ""
+  const area = digits.slice(0, 2)
+  const rest = digits.slice(2)
+  const splitAt = digits.length === 11 ? 5 : 4
+  if (rest.length <= splitAt) return `(${area}) ${rest}`
+  return `(${area}) ${rest.slice(0, splitAt)}-${rest.slice(splitAt)}`
+}
+
+function normalizePhone(value: string): string | null {
+  if (!/^[+\d\s()-]+$/.test(value) || value.slice(1).includes("+")) return null
+  const digits = value.replace(/\D/g, "")
+  if (value.startsWith("+") && !digits.startsWith("55")) {
+    return /^[1-9]\d{6,14}$/.test(digits) ? `+${digits}` : null
+  }
+  const national = nationalDigits(value)
+  return national && /^\d{10,11}$/.test(national) ? `+55${national}` : null
+}
+
+// Formata escrevendo direto no DOM, sem estado do React: o campo continua
+// não controlado (ver comentário do estado do celular abaixo), então um
+// valor preenchido pelo gerenciador de senhas sem evento input não é
+// apagado nem corrompido, e digitar a senha não re-renderiza nada aqui.
+// Só roda em input/blur do próprio campo de celular.
+function applyPhoneMask(input: HTMLInputElement) {
+  const before = input.value
+  const formatted = formatBrazilianPhone(before)
+  if (formatted === before) return
+  const caret = input.selectionStart ?? before.length
+  let digitsBeforeCaret = before.slice(0, caret).replace(/\D/g, "").length
+  // Desconta o código do país removido pela máscara, se houver.
+  const allDigits = before.replace(/\D/g, "")
+  if (before.trimStart().startsWith("+") && /^55\d{10,11}$/.test(allDigits)) {
+    digitsBeforeCaret = Math.max(0, digitsBeforeCaret - 2)
+  }
+  input.value = formatted
+  // Recoloca o cursor após a mesma quantidade de dígitos de antes, para
+  // editar no meio do número não jogar o cursor para o fim.
+  let position = formatted.length
+  if (digitsBeforeCaret === 0) {
+    position = 0
+  } else {
+    let seen = 0
+    for (let index = 0; index < formatted.length; index++) {
+      if (/\d/.test(formatted[index])) seen++
+      if (seen === digitsBeforeCaret) {
+        position = index + 1
+        break
+      }
+    }
+  }
+  try {
+    input.setSelectionRange(position, position)
+  } catch {
+    // Alguns navegadores não permitem seleção neste tipo de campo; o
+    // valor mascarado já foi aplicado, que é o que importa.
+  }
+}
+
 export function AuthModal({ onClose }: { onClose: () => void }) {
   const {
     user,
@@ -173,14 +248,15 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
       setError("Use uma senha com pelo menos 8 caracteres.")
       return
     }
+    const formatted = normalizePhone(number)
+    if (!formatted) {
+      setError("Informe um telefone válido com DDD ou código internacional.")
+      return
+    }
     const proof = takeCaptcha()
     if (captchaEnabled && !proof) return
     setLoading(true)
     clearError()
-
-    const formatted = number.startsWith("+")
-      ? number
-      : `+55${number.replace(/\D/g, "")}`
 
     try {
       const { error: err } =
@@ -418,7 +494,10 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   name="phone"
                   required
                   autoComplete="tel"
-                  placeholder="61999999999"
+                  inputMode="tel"
+                  placeholder="(61) 99999-9999"
+                  onInput={(e) => applyPhoneMask(e.currentTarget)}
+                  onBlur={(e) => applyPhoneMask(e.currentTarget)}
                   className={inputCls}
                 />
               </label>
