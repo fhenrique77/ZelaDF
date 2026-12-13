@@ -198,6 +198,8 @@ export const test = base.extend<{ backend: Backend }>({
         backend.blocked.add(body.p_report_id)
         return route.fulfill({ status: 204 })
       }
+      if (path === "/rest/v1/rpc/my_community_block_count")
+        return reply(backend.blocked.size)
       if (path === "/rest/v1/rpc/clear_my_community_blocks") {
         backend.blocked.clear()
         return route.fulfill({ status: 204 })

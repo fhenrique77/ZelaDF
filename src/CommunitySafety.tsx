@@ -4,6 +4,7 @@ import { AuthModal } from "./auth/AuthModal"
 import {
   blockReportAuthor,
   clearCommunityBlocks,
+  fetchCommunityBlockCount,
   flagReport,
   FLAG_REASONS,
   type FlagReason,
@@ -183,10 +184,23 @@ export function CommunityBlocks({ onChanged }: { onChanged: () => void }) {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  // null = ainda não confirmado (carregando ou contagem indisponível):
+  // os controles de desbloqueio aparecem como antes, sem afirmar que
+  // ninguém está bloqueado. Só o zero confirmado mostra o estado vazio.
+  const [blockedCount, setBlockedCount] = useState<number | null>(null)
   const active = useRef(true)
+  const countRevision = useRef(0)
   useEffect(() => {
     active.current = true
+    const revision = ++countRevision.current
+    let cancelled = false
+    void fetchCommunityBlockCount().then((count) => {
+      if (!cancelled && active.current && revision === countRevision.current && count !== null) {
+        setBlockedCount(count)
+      }
+    })
     return () => {
+      cancelled = true
       active.current = false
     }
   }, [])
@@ -197,7 +211,9 @@ export function CommunityBlocks({ onChanged }: { onChanged: () => void }) {
     try {
       await clearCommunityBlocks()
       if (active.current) {
+        ++countRevision.current // Ignore a count read before the successful clear.
         setConfirmed(false)
+        setBlockedCount(0)
         setMessage("Os autores foram desbloqueados.")
         onChanged()
       }
@@ -213,24 +229,37 @@ export function CommunityBlocks({ onChanged }: { onChanged: () => void }) {
   return (
     <section className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
       <h3 className="font-semibold">Autores bloqueados</h3>
-      <p>Desbloquear volta a mostrar os avisos das contas que você bloqueou.</p>
-      <label className="flex gap-2">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-          disabled={busy}
-        />
-        Quero desbloquear todos os autores.
-      </label>
-      <button
-        type="button"
-        onClick={() => void clear()}
-        disabled={!confirmed || busy}
-        className="min-h-11 border border-line px-3 py-2 disabled:opacity-50"
-      >
-        Desbloquear autores
-      </button>
+      {blockedCount === 0 ? (
+        <p>Você não bloqueou nenhum autor.</p>
+      ) : (
+        <>
+          <p>
+            Desbloquear volta a mostrar os avisos das contas que você
+            bloqueou.
+            {blockedCount !== null &&
+              (blockedCount === 1
+                ? " Você bloqueou 1 autor."
+                : ` Você bloqueou ${blockedCount} autores.`)}
+          </p>
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              disabled={busy}
+            />
+            Quero desbloquear todos os autores.
+          </label>
+          <button
+            type="button"
+            onClick={() => void clear()}
+            disabled={!confirmed || busy}
+            className="min-h-11 border border-line px-3 py-2 disabled:opacity-50"
+          >
+            Desbloquear autores
+          </button>
+        </>
+      )}
       {message && <p role="status">{message}</p>}
     </section>
   )

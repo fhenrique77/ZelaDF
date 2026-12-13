@@ -86,6 +86,13 @@ export async function blockReportAuthorViaApi(reportId: string): Promise<void> {
   if (result.blocked !== true) throw failure()
 }
 
+export async function fetchCommunityBlockCountViaApi(): Promise<number> {
+  const result = object(await apiRequest("GET", "/me/author-blocks"))
+  if (typeof result.count !== "number" || !Number.isInteger(result.count) || result.count < 0)
+    throw failure()
+  return result.count
+}
+
 export async function clearCommunityBlocksViaApi(): Promise<void> {
   const result = object(await apiRequest("DELETE", "/me/author-blocks"))
   if (result.cleared !== true) throw failure()

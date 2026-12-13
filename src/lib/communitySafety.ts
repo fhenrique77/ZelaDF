@@ -3,6 +3,7 @@ import {
   acceptCommunityTermsViaApi,
   blockReportAuthorViaApi,
   clearCommunityBlocksViaApi,
+  fetchCommunityBlockCountViaApi,
   flagReportViaApi,
   useCommunityStatusApi,
 } from "./communityStatusApi"
@@ -76,6 +77,25 @@ export async function flagReport(
 export async function blockReportAuthor(reportId: string) {
   if (useCommunityStatusApi()) return blockReportAuthorViaApi(reportId)
   await call("block_report_author", { p_report_id: reportId })
+}
+/**
+ * Quantos autores a conta bloqueou, ou null quando não dá para saber
+ * (demonstração local, RPC ainda não aplicada ou falha de rede). Null
+ * nunca deve virar estado vazio na interface: sem confirmação, os
+ * controles de desbloqueio continuam visíveis como antes.
+ */
+export async function fetchCommunityBlockCount(): Promise<number | null> {
+  try {
+    if (useCommunityStatusApi()) return await fetchCommunityBlockCountViaApi()
+    if (!isConfigured || !supabase) return null
+    const { data, error } = await supabase.rpc("my_community_block_count")
+    if (error) return null
+    return typeof data === "number" && Number.isInteger(data) && data >= 0
+      ? data
+      : null
+  } catch {
+    return null
+  }
 }
 export async function clearCommunityBlocks() {
   if (useCommunityStatusApi()) return clearCommunityBlocksViaApi()
