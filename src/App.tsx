@@ -98,10 +98,14 @@ function getReportBounds(map: L.Map): ReportBounds {
   }
 }
 
+type MapView = { lat: number; lng: number; zoom: number }
+
 function MapViewportObserver({
   onBoundsChange,
+  onViewChange,
 }: {
   onBoundsChange: (bounds: ReportBounds) => void
+  onViewChange: (view: MapView) => void
 }) {
   const map = useMap()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -110,10 +114,16 @@ function MapViewportObserver({
     onBoundsChange(getReportBounds(map))
   }, [map, onBoundsChange])
 
+  const publishView = useCallback(() => {
+    const center = map.getCenter()
+    onViewChange({ lat: center.lat, lng: center.lng, zoom: map.getZoom() })
+  }, [map, onViewChange])
+
   const scheduleBounds = useCallback(() => {
+    publishView()
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(publishBounds, VIEWPORT_DEBOUNCE_MS)
-  }, [publishBounds])
+  }, [publishBounds, publishView])
 
   useMapEvents({
     moveend: scheduleBounds,
@@ -122,10 +132,11 @@ function MapViewportObserver({
 
   useEffect(() => {
     publishBounds()
+    publishView()
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [publishBounds])
+  }, [publishBounds, publishView])
 
   return null
 }
@@ -154,6 +165,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [showAuth, setShowAuth] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+  const [deletionOpen, setDeletionOpen] = useState(false)
   const [showMyReports, setShowMyReports] = useState(false)
   // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
   // mensagem de estado vazio voltam a ser as gerais do visitante.
@@ -183,6 +195,45 @@ export default function App() {
   useEffect(() => {
     activeUserIdRef.current = user?.id
   }, [user?.id])
+
+  // Overlays (exclusão de conta, perfil e login) não podem mover o mapa:
+  // nenhum caminho do código reseta a vista ao fechar um diálogo, mas a
+  // auditoria ao vivo de 13/12 viu o zoom abrir ao fechar a exclusão pelo
+  // X — efeito colateral do diálogo modal/navegador sobre o Leaflet.
+  // Registramos a última vista fora de overlay e a restauramos ao fechar,
+  // como o cancelamento do novo aviso já preserva o ponto escolhido.
+  const overlayOpen = showAuth || showProfile || deletionOpen
+  const overlayOpenRef = useRef(false)
+  const lastMapViewRef = useRef<MapView | null>(null)
+  const selectedAtOverlayOpenRef = useRef<string | null>(null)
+
+  const handleViewChange = useCallback((view: MapView) => {
+    if (!overlayOpenRef.current) lastMapViewRef.current = view
+  }, [])
+
+  useEffect(() => {
+    const wasOpen = overlayOpenRef.current
+    overlayOpenRef.current = overlayOpen
+    if (overlayOpen && !wasOpen) {
+      selectedAtOverlayOpenRef.current = selectedId
+      return
+    }
+    if (overlayOpen || !wasOpen) return
+    // Fechar o perfil selecionando um aviso voa até ele de propósito:
+    // a restauração não pode desfazer esse voo.
+    if (selectedId !== selectedAtOverlayOpenRef.current) return
+    const map = mapRef.current
+    const saved = lastMapViewRef.current
+    if (!map || !saved) return
+    const center = map.getCenter()
+    if (
+      map.getZoom() !== saved.zoom ||
+      Math.abs(center.lat - saved.lat) > 1e-9 ||
+      Math.abs(center.lng - saved.lng) > 1e-9
+    ) {
+      map.setView([saved.lat, saved.lng], saved.zoom, { animate: false })
+    }
+  }, [overlayOpen, selectedId])
 
   // Ao encerrar a sessão, o filtro é desligado de vez para não ressuscitar
   // no próximo login.
@@ -707,7 +758,10 @@ export default function App() {
             <span className="hidden sm:inline">Privacidade</span>
           </a>
 
-          <AccountDeletionEntry authenticatedTriggerOnly />
+          <AccountDeletionEntry
+            authenticatedTriggerOnly
+            onOpenChange={setDeletionOpen}
+          />
           {user ? (
             <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
           ) : (
@@ -773,7 +827,10 @@ export default function App() {
               onMapClick={(lat, lng) => createDraft({ lat, lng })}
               adding={adding}
             />
-            <MapViewportObserver onBoundsChange={handleBoundsChange} />
+            <MapViewportObserver
+              onBoundsChange={handleBoundsChange}
+              onViewChange={handleViewChange}
+            />
             {visible.map((r) => (
               <Marker
                 key={r.id}

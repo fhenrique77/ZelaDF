@@ -41,8 +41,10 @@ function clearIntent() {
 
 export function AccountDeletionEntry({
   authenticatedTriggerOnly = false,
+  onOpenChange,
 }: {
   authenticatedTriggerOnly?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(hasIntent)
@@ -50,7 +52,8 @@ export function AccountDeletionEntry({
   const wasAuthenticated = useRef(Boolean(user))
   useEffect(() => {
     rememberIntent(open)
-  }, [open])
+    onOpenChange?.(open)
+  }, [open, onOpenChange])
 
   useEffect(() => {
     if (authenticatedTriggerOnly && wasAuthenticated.current && !user) {

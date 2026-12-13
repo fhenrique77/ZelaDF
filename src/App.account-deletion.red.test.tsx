@@ -51,7 +51,11 @@ const mocks = vi.hoisted(() => ({
   map: {
     flyTo: vi.fn(),
 
+    setView: vi.fn(),
+
     getZoom: () => 12,
+
+    getCenter: () => ({ lat: -15.79, lng: -47.88 }),
 
     getBounds: () => ({
       getSouth: () => -16,
