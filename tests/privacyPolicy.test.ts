@@ -85,4 +85,11 @@ describe("public community terms", () => {
     expect(terms).toContain("não há e-mail operacional confirmado para atendimento")
     expect(terms).toContain("Versão de 13 de setembro de 2026")
   })
+
+  it("points account deletion to the header button, like privacy and the deletion page", () => {
+    expect(terms).toContain(
+      "solicitar exclusão da conta pelo botão “Solicitar exclusão da conta” no cabeçalho",
+    )
+    expect(terms).not.toContain("solicitar exclusão da conta em Conta")
+  })
 })
