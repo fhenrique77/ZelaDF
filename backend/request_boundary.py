@@ -1,4 +1,5 @@
 """Bound request buffering before routing; never log or echo request data."""
+import asyncio
 import os
 import re
 
@@ -8,6 +9,8 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 
+READ_TIMEOUT_SECONDS = 30
+MAX_CHUNKS = 4096
 _JSON_TYPE = re.compile(r"application/(?:json|[a-z0-9!#$&^_.+-]+\+json)", re.I)
 
 
@@ -42,7 +45,19 @@ class RequestBoundary:
 
         headers = Headers(scope=scope)
         photo_upload = (scope["method"] == "POST" and re.fullmatch(r"/api/v1/photos/[0-9a-fA-F-]{36}", scope["path"]) is not None)
-        budget = MAX_INPUT if photo_upload and os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true" else self.max_body
+        sanitize = photo_upload and os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true"
+        if sanitize:
+            # The 4 MiB buffering budget is only for authenticated uploads:
+            # require one well-formed Bearer header before reading the body.
+            # (Token validity is still verified downstream against Auth.)
+            auth = headers.getlist("authorization")
+            scheme, _, token = auth[0].partition(" ") if len(auth) == 1 else ("", "", "")
+            if (scheme.lower() != "bearer" or not token or len(token) > 8192
+                    or not token.isascii()
+                    or any(ord(ch) <= 32 or ord(ch) == 127 for ch in token)):
+                await reject(401, "unauthorized", "Sessão inválida.")
+                return
+        budget = MAX_INPUT if sanitize else self.max_body
         lengths = headers.getlist("content-length")
         declared = None
         invalid = (400, "invalid_request", "Solicitação inválida.")
@@ -78,21 +93,33 @@ class RequestBoundary:
         # The platform may already buffer an individual ASGI event; never join
         # an oversized event into a second unbounded allocation.
         data = bytearray()
-        while True:
-            event = await receive()
-            if event["type"] == "http.disconnect":
-                await reject(*invalid)
-                return
-            chunk = event.get("body", b"")
-            if len(chunk) > budget - len(data):
-                await reject(*too_large)
-                return
-            if chunk and not permits:
-                await reject(*no_body)
-                return
-            data.extend(chunk)
-            if not event.get("more_body", False):
-                break
+        chunks = 0
+        try:
+            # Total read deadline + chunk cap: a slow-drip body must not pin
+            # the worker indefinitely (platform timeouts are external).
+            async with asyncio.timeout(READ_TIMEOUT_SECONDS):
+                while True:
+                    event = await receive()
+                    chunks += 1
+                    if chunks > MAX_CHUNKS:
+                        await reject(*invalid)
+                        return
+                    if event["type"] == "http.disconnect":
+                        await reject(*invalid)
+                        return
+                    chunk = event.get("body", b"")
+                    if len(chunk) > budget - len(data):
+                        await reject(*too_large)
+                        return
+                    if chunk and not permits:
+                        await reject(*no_body)
+                        return
+                    data.extend(chunk)
+                    if not event.get("more_body", False):
+                        break
+        except TimeoutError:
+            await reject(*invalid)
+            return
         if declared is not None and declared != len(data):
             await reject(*invalid)
             return

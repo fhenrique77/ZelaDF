@@ -620,6 +620,10 @@ async def upload_sanitized_photo(file_id: str, request: Request,
                                  token: str = Depends(required_identity)):
     if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") != "true":
         raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
+    # Sanitizing decodes attacker-controlled images; never run it without
+    # the distributed rate limiter in front (fail closed on misconfiguration).
+    if os.getenv("API_RATE_LIMIT_ENABLED", "false") != "true":
+        raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
     if request.url.query:
         raise ApiFailure(400, "invalid_query", "Consulta inválida.")
     file_id = report_uuid(file_id)
