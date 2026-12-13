@@ -533,7 +533,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   autoComplete={
                     phoneMode === "signup" ? "new-password" : "current-password"
                   }
-                  placeholder="••••••"
+                  placeholder="Sua senha"
                   className={inputCls}
                 />
               </label>
