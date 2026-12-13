@@ -93,6 +93,8 @@ def settings():
 async def lifespan(app: FastAPI):
     async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
         app.state.http = client
+        app.state.ready_lock = asyncio.Lock()
+        _ready_cache.update(checked_at=0.0, ok=False)
         yield
 
 
@@ -166,8 +168,19 @@ def valid_cors_origins(raw: str):
         origin = item.strip()
         if not origin:
             continue
-        parsed = urlparse(origin)
-        local = parsed.hostname in ("localhost", "127.0.0.1")
+        try:
+            parsed = urlparse(origin)
+            host = parsed.hostname
+            port = parsed.port
+        except ValueError:
+            log.error("api_cors_origins_invalid")
+            return []
+        if (not host or "*" in host or "\\" in origin
+                or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in origin)
+                or port == 0 or parsed.netloc.endswith(":")):
+            log.error("api_cors_origins_invalid")
+            return []
+        local = host in ("localhost", "127.0.0.1")
         if (parsed.scheme not in ("https", "http") or not parsed.hostname
                 or parsed.username or parsed.password or parsed.path not in ("", "/")
                 or parsed.query or parsed.fragment
@@ -211,20 +224,22 @@ _ready_cache = {"checked_at": 0.0, "ok": False}
 
 @app.get("/ready")
 async def ready(request: Request):
-    now = time.monotonic()
-    if now - _ready_cache["checked_at"] < 5:
-        if _ready_cache["ok"]:
-            return {"ok": True}
-        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.")
-    url, key = settings()
-    try:
-        response = await request.app.state.http.get(f"{url}/auth/v1/health", headers={"apikey": key})
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        _ready_cache.update(checked_at=now, ok=False)
-        raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
-    _ready_cache.update(checked_at=now, ok=True)
-    return {"ok": True}
+    # Coalesce concurrent cold/expired checks within one process.
+    async with request.app.state.ready_lock:
+        now = time.monotonic()
+        if _ready_cache["checked_at"] and now - _ready_cache["checked_at"] < 5:
+            if _ready_cache["ok"]:
+                return {"ok": True}
+            raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.")
+        url, key = settings()
+        try:
+            response = await request.app.state.http.get(f"{url}/auth/v1/health", headers={"apikey": key})
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            _ready_cache.update(checked_at=time.monotonic(), ok=False)
+            raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.") from exc
+        _ready_cache.update(checked_at=time.monotonic(), ok=True)
+        return {"ok": True}
 
 
 def bearer(request: Request):

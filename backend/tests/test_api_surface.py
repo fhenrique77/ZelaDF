@@ -31,7 +31,9 @@ def test_cors_origins_must_be_exact_https_origins():
     assert valid_cors_origins("http://localhost:8443") == ["http://localhost:8443"]
     for raw in ("*", "http://zela-df.vercel.app", "https://zela-df.vercel.app/path",
                 "https://user@zela-df.vercel.app", "https://zela-df.vercel.app?x=1",
-                "zela-df.vercel.app", "https://zela-df.vercel.app,*"):
+                "zela-df.vercel.app", "https://zela-df.vercel.app,*",
+                "https://[bad", "https://example.com:bad", "https://*.example.com",
+                "https://example.com:99999", "https://example.com:"):
         assert valid_cors_origins(raw) == []
 
 
@@ -77,4 +79,30 @@ def test_ready_result_is_cached_briefly(monkeypatch):
         app.state.http = FakeHttp()
         assert client.get("/ready").status_code == 200
         assert client.get("/ready").status_code == 200
+    assert calls == 1
+
+
+def test_ready_coalesces_concurrent_checks(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    import server
+
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLIC_KEY", "public-test-key")
+    calls = 0
+    class Response:
+        def raise_for_status(self):
+            pass
+    class Http:
+        async def get(self, *args, **kwargs):
+            nonlocal calls
+            calls += 1
+            await asyncio.sleep(0.01)
+            return Response()
+    async def run():
+        monkeypatch.setattr(server, "_ready_cache", {"checked_at": 0.0, "ok": False})
+        state = SimpleNamespace(http=Http(), ready_lock=asyncio.Lock())
+        request = SimpleNamespace(app=SimpleNamespace(state=state))
+        assert await asyncio.gather(*(server.ready(request) for _ in range(8))) == [{"ok": True}] * 8
+    asyncio.run(run())
     assert calls == 1
