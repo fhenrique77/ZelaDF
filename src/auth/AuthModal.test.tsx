@@ -356,6 +356,11 @@ describe("login por celular com colar/preenchimento automático", () => {
         .querySelector('input[type="password"]')!
         .getAttribute("autoComplete"),
     ).toBe("current-password")
+    // Placeholder em texto claro: pontinhos pareceriam campo já preenchido.
+    expect(
+      container.querySelector<HTMLInputElement>('input[type="password"]')!
+        .placeholder,
+    ).toBe("Sua senha")
 
     await act(async () => button("Não tem conta? Criar agora").click())
     expect(
@@ -363,6 +368,10 @@ describe("login por celular com colar/preenchimento automático", () => {
         .querySelector('input[type="password"]')!
         .getAttribute("autoComplete"),
     ).toBe("new-password")
+    expect(
+      container.querySelector<HTMLInputElement>('input[type="password"]')!
+        .placeholder,
+    ).toBe("Sua senha")
   })
 })
 
