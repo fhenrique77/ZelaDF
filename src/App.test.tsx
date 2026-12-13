@@ -716,6 +716,59 @@ describe("atualizar avisos como visitante", () => {
     expect(gpsButton.title).toBe("Minha localização")
   })
 
+  it("confirma visivelmente a atualização manual e some sozinha", async () => {
+    vi.useFakeTimers()
+    try {
+      mocks.auth.user = null
+      await render()
+      const refreshButton = () =>
+        container.querySelector<HTMLButtonElement>(
+          '[aria-label="Atualizar avisos"]',
+        )!
+      expect(container.textContent).not.toContain("Atualizado")
+
+      const pending = deferred<ReportQueryResult>()
+      mocks.fetchReports.mockReturnValueOnce(pending.promise)
+      await click(refreshButton())
+      // Durante a busca: estado visível, botão ocupado, rótulo preservado.
+      expect(container.textContent).toContain("Atualizando…")
+      expect(refreshButton().disabled).toBe(true)
+      expect(refreshButton().getAttribute("aria-busy")).toBe("true")
+      expect(refreshButton().textContent).toContain("Atualizar avisos")
+
+      await act(async () => pending.resolve(response()))
+      // Ao concluir, confirma mesmo se o "Carregado às HH:MM" não mudar.
+      expect(container.textContent).toContain("Atualizado ✓")
+      expect(container.textContent).not.toContain("Atualizando…")
+      expect(refreshButton().disabled).toBe(false)
+      expect(refreshButton().getAttribute("aria-busy")).toBe("false")
+
+      await act(async () => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(container.textContent).not.toContain("Atualizado")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("não confirma a atualização quando a busca falha", async () => {
+    mocks.auth.user = null
+    await render()
+    mocks.fetchReports.mockRejectedValueOnce(
+      new Error("Falha ao atualizar os avisos"),
+    )
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="Atualizar avisos"]',
+      )!,
+    )
+
+    expect(container.textContent).toContain("Falha ao atualizar os avisos")
+    expect(container.textContent).not.toContain("Atualizado")
+    expect(container.textContent).not.toContain("Atualizando…")
+  })
+
   it("mantém o botão de atualizar habilitado durante uma consulta em andamento", async () => {
     mocks.auth.user = null
     await render()
