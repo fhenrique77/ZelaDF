@@ -160,6 +160,10 @@ export default function App() {
   const myReportsFilterActive = showMyReports && Boolean(user)
   const [refreshing, setRefreshing] = useState(false)
   const [querying, setQuerying] = useState(false)
+  // Confirmação transitória da atualização manual: sem ela, o clique só
+  // mudava o "Carregado às HH:MM" — invisível dentro do mesmo minuto — e
+  // parecia que nada tinha acontecido.
+  const [refreshConfirmed, setRefreshConfirmed] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [dataSource, setDataSource] = useState<"demo" | "supabase" | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -186,6 +190,12 @@ export default function App() {
     if (!authLoading && !user) setShowMyReports(false)
   }, [authLoading, user])
 
+  useEffect(() => {
+    if (!refreshConfirmed) return
+    const timer = setTimeout(() => setRefreshConfirmed(false), 3000)
+    return () => clearTimeout(timer)
+  }, [refreshConfirmed])
+
   const invalidateReportQuery = useCallback(() => {
     loadRequestRef.current += 1
     setQuerying(false)
@@ -206,13 +216,15 @@ export default function App() {
   }, [])
 
   // Consulta somente o viewport e os filtros atuais. Respostas antigas são ignoradas.
-  const loadData = useCallback(async () => {
+  // Retorna true somente quando esta consulta aplicou os dados na tela —
+  // é o que autoriza a confirmação visível da atualização manual.
+  const loadData = useCallback(async (): Promise<boolean> => {
     // A consulta seguinte usa o viewport atual depois que os votos terminarem.
     // Nenhuma consulta foi iniciada aqui: não deixe um "consultando" de
     // uma consulta substituída travar os botões de atualizar/tentar de novo.
     if (!queryBounds || voteRequestsRef.current.size > 0) {
       setQuerying(false)
-      return
+      return false
     }
 
     const requestId = ++loadRequestRef.current
@@ -228,7 +240,7 @@ export default function App() {
         onlyMine: myReportsFilterActive,
         limit: REPORTS_PER_VIEWPORT,
       })
-      if (requestId !== loadRequestRef.current) return
+      if (requestId !== loadRequestRef.current) return false
       let votes = new Set<string>()
       let votesFailed = false
       try {
@@ -240,7 +252,7 @@ export default function App() {
         votesFailed = true
       }
 
-      if (requestId !== loadRequestRef.current) return
+      if (requestId !== loadRequestRef.current) return false
 
       setReports(result.reports)
       setReportsUserId(user?.id ?? null)
@@ -260,8 +272,9 @@ export default function App() {
           : null,
       )
       hasLoadedRef.current = true
+      return true
     } catch (error) {
-      if (requestId !== loadRequestRef.current) return
+      if (requestId !== loadRequestRef.current) return false
       if (
         myReportsFilterActive &&
         error instanceof ReportServiceError &&
@@ -270,13 +283,14 @@ export default function App() {
         setShowMyReports(false)
         setLoadError(null)
         setToast(error.message)
-        return
+        return false
       }
       setLoadError(
         error instanceof Error
           ? error.message
           : "Não foi possível carregar os avisos. Tente novamente.",
       )
+      return false
     } finally {
       if (requestId === loadRequestRef.current) {
         setLoading(false)
@@ -358,8 +372,11 @@ export default function App() {
   // Pull-to-refresh / refresh manual
   const handleRefresh = async () => {
     setRefreshing(true)
+    setRefreshConfirmed(false)
     try {
-      await loadData()
+      // Só confirma quando a consulta realmente aplicou dados novos;
+      // erro, consulta substituída ou adiada não mostram "Atualizado".
+      if (await loadData()) setRefreshConfirmed(true)
     } finally {
       setRefreshing(false)
     }
@@ -926,6 +943,7 @@ export default function App() {
               // outra atualização): a consulta recarrega o feed público e
               // consultas concorrentes são descartadas pelo requestId.
               disabled={refreshing}
+              aria-busy={refreshing || querying}
               className="flex h-10 items-center gap-1.5 whitespace-nowrap border border-line bg-paper px-3 text-xs font-semibold shadow-md transition-colors hover:bg-concrete disabled:opacity-50"
               aria-label="Atualizar avisos"
               title="Atualizar avisos"
@@ -940,6 +958,14 @@ export default function App() {
               )}
               Atualizar avisos
             </button>
+            {(refreshing || refreshConfirmed) && (
+              <p
+                role="status"
+                className="border border-cerrado bg-paper px-2 py-1 text-xs font-semibold text-cerrado-deep shadow-md"
+              >
+                {refreshing ? "Atualizando…" : "Atualizado ✓"}
+              </p>
+            )}
           </div>
 
           {/* Legend (desktop) */}
