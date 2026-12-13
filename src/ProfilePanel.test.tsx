@@ -384,6 +384,20 @@ describe("ProfilePanel", () => {
     expect(button("Desbloquear autores")).toBeTruthy()
   })
 
+  it("ignora contagem anterior que chega após desbloquear todos", async () => {
+    let finishCount!: (count: number) => void
+    mocks.blockCount.mockReturnValueOnce(new Promise<number>(resolve => { finishCount = resolve }))
+    await renderPanel(panelUser())
+    const confirm = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    await act(async () => confirm.click())
+    await act(async () => button("Desbloquear autores").click())
+    expect(container.textContent).toContain("Você não bloqueou nenhum autor.")
+    await act(async () => finishCount(2))
+    expect(container.textContent).toContain("Você não bloqueou nenhum autor.")
+    expect(container.textContent).not.toContain("Você bloqueou 2 autores.")
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+  })
+
   it("desbloquear autores chama onChanged", async () => {
     await renderPanel(panelUser())
 

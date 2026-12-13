@@ -189,12 +189,18 @@ export function CommunityBlocks({ onChanged }: { onChanged: () => void }) {
   // ninguém está bloqueado. Só o zero confirmado mostra o estado vazio.
   const [blockedCount, setBlockedCount] = useState<number | null>(null)
   const active = useRef(true)
+  const countRevision = useRef(0)
   useEffect(() => {
     active.current = true
+    const revision = ++countRevision.current
+    let cancelled = false
     void fetchCommunityBlockCount().then((count) => {
-      if (active.current && count !== null) setBlockedCount(count)
+      if (!cancelled && active.current && revision === countRevision.current && count !== null) {
+        setBlockedCount(count)
+      }
     })
     return () => {
+      cancelled = true
       active.current = false
     }
   }, [])
@@ -205,6 +211,7 @@ export function CommunityBlocks({ onChanged }: { onChanged: () => void }) {
     try {
       await clearCommunityBlocks()
       if (active.current) {
+        ++countRevision.current // Ignore a count read before the successful clear.
         setConfirmed(false)
         setBlockedCount(0)
         setMessage("Os autores foram desbloqueados.")
