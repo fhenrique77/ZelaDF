@@ -117,3 +117,61 @@ def test_guard_replays_accepted_split_body_and_rejects_ambiguous_headers():
     asyncio.run(run(base + [(b"content-length", b"2"), (b"transfer-encoding", b"chunked")], 400))
     asyncio.run(run(base + [(b"content-length", b"3")], 400))
     asyncio.run(run(base + [(b"content-length", str(MAX_JSON_BODY + 1).encode())], 413))
+
+
+def test_photo_budget_requires_bearer_before_reading_body(monkeypatch):
+    monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "true")
+    from request_boundary import RequestBoundary
+
+    async def run(headers):
+        consumed = 0
+        messages = []
+        async def receive():
+            nonlocal consumed
+            consumed += 1
+            return {"type": "http.request", "body": b"x" * 1024, "more_body": False}
+        async def send(message):
+            messages.append(message)
+        async def downstream(scope, receive, send):
+            raise AssertionError("unauthenticated photo upload reached application")
+        guard = RequestBoundary(downstream, MAX_JSON_BODY)
+        await guard({"type": "http", "method": "POST",
+                     "path": "/api/v1/photos/" + str(uuid.uuid4()),
+                     "headers": headers, "state": {"request_id": "synthetic"}},
+                    receive, send)
+        return consumed, messages[0]["status"]
+
+    base = [(b"content-type", b"image/jpeg")]
+    assert asyncio.run(run(base)) == (0, 401)
+    assert asyncio.run(run(base + [(b"authorization", b"Basic abc")])) == (0, 401)
+    assert asyncio.run(run(base + [(b"authorization", b"Bearer a"),
+                                   (b"authorization", b"Bearer b")])) == (0, 401)
+
+
+def test_body_read_chunk_cap_and_timeout(monkeypatch):
+    import request_boundary
+    from request_boundary import RequestBoundary
+
+    async def run(receive):
+        messages = []
+        async def send(message):
+            messages.append(message)
+        async def downstream(scope, receive, send):
+            raise AssertionError("abusive body reached application")
+        guard = RequestBoundary(downstream, MAX_JSON_BODY)
+        await guard({"type": "http", "method": "POST", "path": "/api/v1/reports",
+                     "headers": [(b"content-type", b"application/json")],
+                     "state": {"request_id": "synthetic"}}, receive, send)
+        return messages[0]["status"]
+
+    monkeypatch.setattr(request_boundary, "MAX_CHUNKS", 3)
+    async def many_chunks():
+        return {"type": "http.request", "body": b"x", "more_body": True}
+    assert asyncio.run(run(many_chunks)) == 400
+
+    monkeypatch.setattr(request_boundary, "MAX_CHUNKS", 4096)
+    monkeypatch.setattr(request_boundary, "READ_TIMEOUT_SECONDS", 0.01)
+    async def slow():
+        await asyncio.sleep(1)
+        return {"type": "http.request", "body": b"{}", "more_body": False}
+    assert asyncio.run(run(slow)) == 400

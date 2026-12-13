@@ -50,6 +50,12 @@ def test_rejects_mime_mismatch_and_pixel_limit(monkeypatch):
 
 def test_authenticated_upload_attests_only_fresh_storage_receipt(monkeypatch):
     monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "true")
+    monkeypatch.setenv("API_RATE_LIMIT_ENABLED", "true")
+    import server
+    async def no_limit(scope, subject):
+        return 0
+    monkeypatch.setattr(server.rate_limit, "consume", no_limit)
+    monkeypatch.setattr(server.rate_limit, "client_subject", lambda request: "192.0.2.1")
     monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLIC_KEY", "public-test-key")
     actor, file_id, object_id = [str(uuid.uuid4()) for _ in range(3)]
