@@ -86,6 +86,28 @@ function MapController({
   return null
 }
 
+// Marcador transitório do ponto escolhido para o novo aviso. O ciclo de
+// vida é explícito: a camada entra no mapa no efeito e sai no cleanup,
+// que roda ao cancelar (botão ou X), ao publicar e ao trocar de ponto.
+// Não depender só do unmount declarativo evita que o pin do rascunho
+// sobre no mapa depois do cancelamento, parecendo um aviso criado; a
+// vista (centro e zoom) não é tocada aqui.
+function DraftMarker({ coords }: { coords: LatLng }) {
+  const map = useMap()
+
+  useEffect(() => {
+    const marker = L.marker([coords.lat, coords.lng], {
+      icon: makeIcon("outro", true),
+    })
+    marker.addTo(map)
+    return () => {
+      marker.remove()
+    }
+  }, [map, coords.lat, coords.lng])
+
+  return null
+}
+
 function getReportBounds(map: L.Map): ReportBounds {
   const bounds = map.getBounds()
   const round = (value: number) => Math.round(value * 100_000) / 100_000
@@ -504,10 +526,12 @@ export default function App() {
     setDraft(coords)
   }, [])
 
-  // Cancela o formulário do novo aviso. O mapa fica no ponto escolhido:
-  // voltar à vista anterior ao rascunho era a regressão — o mapa nunca
-  // voava até o ponto, e o cancelamento o devolvia ativamente para a vista
-  // geral do DF (zoom 12).
+  // Cancela o fluxo do novo aviso, na etapa de marcar o ponto ou no
+  // formulário: limpar o rascunho desmonta o DraftMarker, cujo cleanup
+  // remove o pin do mapa. O mapa fica no ponto escolhido: voltar à vista
+  // anterior ao rascunho era a regressão — o mapa nunca voava até o
+  // ponto, e o cancelamento o devolvia ativamente para a vista geral do
+  // DF (zoom 12).
   const cancelDraft = useCallback(() => {
     setDraft(null)
     setAdding(false)
@@ -515,6 +539,9 @@ export default function App() {
 
   const selectReport = (id: string) => {
     setSelectedId(id)
+    // Sair do fluxo de novo aviso também encerra o rascunho: sem isso o
+    // formulário e o pin do ponto ficariam sobre o aviso selecionado.
+    setDraft(null)
     setAdding(false)
     setSheetOpen(false)
   }
@@ -839,12 +866,7 @@ export default function App() {
                 eventHandlers={{ click: () => selectReport(r.id) }}
               />
             ))}
-            {draft && (
-              <Marker
-                position={[draft.lat, draft.lng]}
-                icon={makeIcon("outro", true)}
-              />
-            )}
+            {draft && <DraftMarker coords={draft} />}
           </MapContainer>
 
           {/* Loading overlay */}
@@ -894,7 +916,9 @@ export default function App() {
               Toque no mapa para marcar o local
               <button
                 onClick={() => {
-                  setAdding(false)
+                  // Mesmo cancelamento do formulário: encerra o fluxo e
+                  // garante que nenhum pin de rascunho fique no mapa.
+                  cancelDraft()
                   setShowCoordsForm(false)
                 }}
                 className="pointer-events-auto ml-3 font-mono text-[10px] uppercase tracking-wider underline underline-offset-2"
