@@ -726,6 +726,26 @@ describe("atualizar avisos como visitante", () => {
     expect(gpsButton.title).toBe("Minha localização")
   })
 
+  it("afasta os controles do mapa da borda direita", async () => {
+    mocks.auth.user = null
+    await render()
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Atualizar avisos"]',
+    )!
+    // GPS, atualizar e o aviso de status compartilham o mesmo bloco
+    // alinhado à direita: o respiro vale para os três de uma vez.
+    const controls = refreshButton.parentElement!
+    expect(controls.className).toContain("right-4")
+    expect(controls.className).toContain("top-4")
+    expect(controls.className).toContain("safe-sides")
+    expect(controls.className).not.toContain("right-3")
+    expect(controls.className).toContain("items-end")
+    const gpsButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Minha localização"]',
+    )!
+    expect(gpsButton.parentElement).toBe(controls)
+  })
+
   it("confirma visivelmente a atualização manual e some sozinha", async () => {
     vi.useFakeTimers()
     try {
