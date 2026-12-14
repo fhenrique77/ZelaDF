@@ -248,3 +248,32 @@ describe("ReportList: rodapé", () => {
     expect(container.textContent).not.toContain("Emergências:193")
   })
 })
+
+describe("ReportList: filtros de status em uma linha", () => {
+  it("mantém todos os rótulos sem quebra, com largura proporcional ao texto", async () => {
+    await renderList()
+
+    const expected: Array<[string, string]> = [
+      ["todos", "flex-[0.8]"],
+      ["Aberto", "flex-[0.9]"],
+      ["Em andamento", "flex-[1.35]"],
+      ["Resolvido", "flex-[1.05]"],
+    ]
+    for (const [label, flexClass] of expected) {
+      const classes = button(label).className.split(/\s+/)
+      // nowrap + min-w-0: nenhum rótulo quebra em duas linhas nem
+      // estoura a linha em larguras estreitas.
+      expect(classes).toContain("whitespace-nowrap")
+      expect(classes).toContain("min-w-0")
+      expect(classes).toContain(flexClass)
+      // Padding/tracking menores na base evitam overflow no mobile;
+      // o espaçamento original volta a partir de sm.
+      expect(classes).toContain("px-1")
+      expect(classes).toContain("tracking-normal")
+      expect(classes).toContain("sm:px-2")
+      expect(classes).toContain("sm:tracking-wider")
+    }
+    // "Em andamento" é o rótulo mais longo e recebe a maior fatia.
+    expect(button("Em andamento").className).toContain("flex-[1.35]")
+  })
+})
