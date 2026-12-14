@@ -9,6 +9,28 @@ type PhoneMode = "login" | "signup"
 
 const EMAIL_CODE_MIN_LENGTH = 6
 const EMAIL_CODE_MAX_LENGTH = 10
+const LOGIN_TAB_KEY = "zeladf:login-tab"
+
+// Lembra só a última aba escolhida ("email", "phone" ou "google"), sem
+// nenhum dado pessoal: quem entra por celular não precisa trocar de aba a
+// cada abertura do diálogo. Sem valor guardado (primeira visita), valor
+// inválido ou armazenamento bloqueado, vale o padrão atual: e-mail.
+function rememberedTab(): Tab {
+  try {
+    const stored = localStorage.getItem(LOGIN_TAB_KEY)
+    return stored === "phone" || stored === "google" ? stored : "email"
+  } catch {
+    return "email"
+  }
+}
+
+function rememberTab(tab: Tab) {
+  try {
+    localStorage.setItem(LOGIN_TAB_KEY, tab)
+  } catch {
+    // Armazenamento opcional: sem ele, o diálogo só volta ao padrão.
+  }
+}
 
 // Máscara brasileira progressiva: "(61) 99999-9999" (celular) ou
 // "(61) 3333-4444" (fixo). Aceita colar com ou sem o código do país.
@@ -96,7 +118,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
     signInWithPhone,
   } = useAuth()
 
-  const [tab, setTab] = useState<Tab>("email")
+  const [tab, setTab] = useState<Tab>(rememberedTab)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -330,6 +352,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 if (loading) return
                 if (captchaEnabled && t.id !== tab) renewChallenge()
+                rememberTab(t.id)
                 setTab(t.id)
                 clearError()
               }}

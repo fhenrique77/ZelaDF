@@ -134,6 +134,85 @@ describe("acessibilidade do modal", () => {
   })
 })
 
+describe("última aba de login lembrada", () => {
+  function stubStorage(initial: Record<string, string> = {}) {
+    const data = new Map(Object.entries(initial))
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value)
+      },
+      removeItem: (key: string) => {
+        data.delete(key)
+      },
+    })
+    return data
+  }
+
+  async function reopen() {
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+  }
+
+  it("na primeira visita abre na aba E-mail", async () => {
+    stubStorage()
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    expect(container.querySelector('input[type="email"]')).not.toBeNull()
+    expect(container.querySelector('input[type="tel"]')).toBeNull()
+  })
+
+  it("reabre em Celular após usar a aba Celular", async () => {
+    const data = stubStorage()
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    // Guarda só a escolha da aba, nenhum dado pessoal.
+    expect([...data.entries()]).toEqual([["zeladf:login-tab", "phone"]])
+
+    await reopen()
+    expect(container.querySelector('input[type="tel"]')).not.toBeNull()
+    expect(container.querySelector('input[type="email"]')).toBeNull()
+    // Campos não controlados e "Entrar" saturado/habilitado preservados.
+    expect(
+      container.querySelector<HTMLInputElement>('input[type="password"]')!
+        .placeholder,
+    ).toBe("Sua senha")
+    expect(button("Entrar").disabled).toBe(false)
+  })
+
+  it("reabre em E-mail após voltar para a aba E-mail", async () => {
+    const data = stubStorage({ "zeladf:login-tab": "phone" })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    expect(container.querySelector('input[type="tel"]')).not.toBeNull()
+
+    await act(async () => button("E-mail").click())
+    expect(data.get("zeladf:login-tab")).toBe("email")
+
+    await reopen()
+    expect(container.querySelector('input[type="email"]')).not.toBeNull()
+    expect(container.querySelector('input[type="tel"]')).toBeNull()
+  })
+
+  it("valor inválido ou armazenamento bloqueado cai para E-mail sem travar a troca", async () => {
+    stubStorage({ "zeladf:login-tab": "invalido" })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    expect(container.querySelector('input[type="email"]')).not.toBeNull()
+
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("bloqueado")
+      },
+      setItem: () => {
+        throw new Error("bloqueado")
+      },
+    })
+    await reopen()
+    expect(container.querySelector('input[type="email"]')).not.toBeNull()
+    await act(async () => button("Celular").click())
+    expect(container.querySelector('input[type="tel"]')).not.toBeNull()
+  })
+})
+
 async function setInput(input: HTMLInputElement, value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(
