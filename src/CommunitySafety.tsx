@@ -147,7 +147,8 @@ export function CommunitySafety({
             <div className="border-t border-line pt-3">
               <p className="text-xs">
                 Bloquear oculta os avisos desta conta enquanto você estiver
-                conectado. Você pode desfazer em Conta.
+                conectado. Você pode desfazer no Perfil, em “Autores
+                bloqueados”.
               </p>
               <label className="my-2 flex items-start gap-2">
                 <input

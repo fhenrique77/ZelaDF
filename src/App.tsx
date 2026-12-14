@@ -1097,7 +1097,7 @@ export default function App() {
               onCommunityChanged={() => {
                 invalidateReportQuery()
                 setSelectedId(null)
-                setToast("Autor bloqueado. Para desfazer, abra Conta.")
+                setToast("Autor bloqueado. Para desfazer, abra o Perfil.")
                 setReloadRevision((value) => value + 1)
               }}
             />

@@ -46,7 +46,7 @@ test("denuncia falha sem inventar protocolo; bloqueio e desbloqueio atualizam av
     .getByRole("button", { name: "Bloquear autor", exact: true })
     .click()
   await expect(
-    page.getByText("Autor bloqueado. Para desfazer, abra Conta."),
+    page.getByText("Autor bloqueado. Para desfazer, abra o Perfil."),
   ).toBeVisible()
   await openList(page, isMobile)
   await expect(
