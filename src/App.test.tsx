@@ -784,6 +784,21 @@ describe("atualizar avisos como visitante", () => {
     expect(gpsButton.parentElement).toBe(controls)
   })
 
+  it("usa mira, não pin, no botão de geolocalização", async () => {
+    mocks.auth.user = null
+    await render()
+    const gpsButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Minha localização"]',
+    )!
+    // O 📍 vermelho se confundia com o pin de um aviso no mapa: o ícone
+    // é uma mira SVG decorativa e o nome acessível segue no botão.
+    expect(gpsButton.textContent).not.toContain("📍")
+    const icon = gpsButton.querySelector("svg")!
+    expect(icon).not.toBeNull()
+    expect(icon.getAttribute("aria-hidden")).toBe("true")
+    expect(gpsButton.title).toBe("Minha localização")
+  })
+
   it("confirma visivelmente a atualização manual e some sozinha", async () => {
     vi.useFakeTimers()
     try {

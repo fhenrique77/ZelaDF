@@ -1014,11 +1014,33 @@ export default function App() {
             <button
               type="button"
               onClick={handleGps}
-              className="grid h-10 w-10 place-items-center border border-line bg-paper shadow-md transition-colors hover:bg-concrete"
+              className="grid h-10 w-10 place-items-center border border-line bg-paper text-cerrado shadow-md transition-colors hover:bg-concrete"
               aria-label="Minha localização"
               title="Minha localização"
             >
-              <span aria-hidden="true">📍</span>
+              {/* Mira/alvo, não pin: o 📍 vermelho anterior se confundia
+                  com o pin de um aviso (ou do rascunho) no mapa. O traço
+                  azul-cerrado segue a cor dos demais controles do mapa. */}
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="12" cy="12" r="7" />
+                <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="1.5"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
             </button>
             <button
               type="button"
