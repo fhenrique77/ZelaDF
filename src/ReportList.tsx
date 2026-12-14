@@ -8,6 +8,16 @@ const STATUS_DOT: Record<Status, string> = {
   resolvido: '#4a7a3f',
 }
 
+// Larguras proporcionais ao comprimento do rótulo: com botões iguais,
+// "EM ANDAMENTO" quebrava em duas linhas na barra lateral de 380px
+// enquanto os demais ficavam em uma, desalinhando as alturas.
+const STATUS_FILTER_FLEX: Record<Status | 'todos', string> = {
+  todos: 'flex-[0.8]',
+  aberto: 'flex-[0.9]',
+  andamento: 'flex-[1.35]',
+  resolvido: 'flex-[1.05]',
+}
+
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime()
   const h = Math.round(diff / 3.6e6)
@@ -74,12 +84,12 @@ export function ReportList({
           })}
         </div>
 
-        <div className="mt-3 flex gap-1.5">
+        <div className="mt-3 flex items-stretch gap-1.5">
           {(['todos', 'aberto', 'andamento', 'resolvido'] as const).map((s) => (
             <button
               key={s}
               onClick={() => onStatus(s)}
-              className={`flex-1 border px-2 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+              className={`${STATUS_FILTER_FLEX[s]} min-w-0 whitespace-nowrap border px-1 py-1 font-mono text-[10px] uppercase tracking-normal transition-colors sm:px-2 sm:tracking-wider ${
                 statusFilter === s
                   ? 'border-ink bg-ink text-paper'
                   : 'border-line text-ash hover:border-ink hover:text-ink'
