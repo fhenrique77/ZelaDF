@@ -191,20 +191,23 @@ describe("publish button and address suggestion", () => {
     expect(publishButton.className).toContain("text-ash")
     expect(publishButton.className).toContain("cursor-not-allowed")
     expect(publishButton.className).not.toContain("bg-terracota")
-    expect(container.textContent).toContain("Falta:")
-    expect(container.textContent).toContain("título")
-    expect(container.textContent).toContain("região administrativa")
-    expect(container.textContent).toContain("endereço")
-    expect(container.textContent).toContain("aceite das regras")
+    // Ao abrir, o rodapé já lista todos os obrigatórios que faltam, na
+    // ordem do formulário. A descrição não entra: é opcional (vazia vira
+    // "Sem descrição adicional."), então não pode travar a publicação.
+    const missingHint = () =>
+      container.querySelector('p[role="status"]')?.textContent ?? ""
+    expect(missingHint()).toBe(
+      "Falta: tipo de problema, título, região administrativa, endereço, aceite das regras.",
+    )
     await act(async () =>
       setInputValue(
         inputByPlaceholder("Ex.: Buraco fundo na faixa da direita"),
         "Buraco fundo na faixa",
       ),
     )
-    expect(container.textContent).toContain("Falta:")
-    expect(container.textContent).not.toContain("título")
-    expect(container.textContent).toContain("endereço")
+    expect(missingHint()).toBe(
+      "Falta: tipo de problema, região administrativa, endereço, aceite das regras.",
+    )
   })
 
   it("opens with no category selected and blocks submit until one is chosen", async () => {
@@ -239,14 +242,18 @@ describe("publish button and address suggestion", () => {
     })
     const missingHint = () =>
       container.querySelector('p[role="status"]')?.textContent ?? ""
-    expect(missingHint()).toContain("região administrativa")
-    expect(missingHint()).toContain("endereço")
+    expect(missingHint()).toBe(
+      "Falta: tipo de problema, título, região administrativa, endereço, aceite das regras.",
+    )
     await act(async () => buttonByText("Sugerir endereço").click())
     await act(async () => {})
     expect(inputByPlaceholder("Ex.: Asa Sul").value).toBe("Asa Sul")
     expect(inputByPlaceholder("Ex.: SQS 510").value).toBe("SHIGS 713")
-    expect(missingHint()).not.toContain("região administrativa")
-    expect(missingHint()).not.toContain("endereço")
+    // Depois da sugestão, restam exatamente os demais obrigatórios —
+    // a lista completa já existia antes; só região/endereço saíram.
+    expect(missingHint()).toBe(
+      "Falta: tipo de problema, título, aceite das regras.",
+    )
   })
 
   it("keeps publish disabled with a too-short title and explains it in the footer", async () => {
