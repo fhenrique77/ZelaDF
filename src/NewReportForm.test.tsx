@@ -162,6 +162,13 @@ async function acceptConsent() {
 }
 
 describe("publish button and address suggestion", () => {
+  it("marks the description placeholder as an example like the other fields", () => {
+    const description = container.querySelector<HTMLTextAreaElement>("textarea")!
+    expect(description.placeholder).toBe(
+      "Ex.: Buraco fundo há duas semanas; carros desviam pela contramão.",
+    )
+  })
+
   it("preserves manual edits made while the suggestion is pending", async () => {
     let resolveSuggestion!: (result: { ra: string; address: string }) => void
     mockReverseGeocode.mockReturnValueOnce(
