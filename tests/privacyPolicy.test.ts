@@ -92,4 +92,11 @@ describe("public community terms", () => {
     )
     expect(terms).not.toContain("solicitar exclusão da conta em Conta")
   })
+
+  it("points unblocking to the profile panel, where blocked authors live", () => {
+    expect(terms).toContain(
+      "no Perfil, em “Autores bloqueados”, é possível desfazer os bloqueios",
+    )
+    expect(terms).not.toContain("em Conta é possível desfazer")
+  })
 })
