@@ -377,6 +377,22 @@ describe("perfil e meus avisos", () => {
     ).toBeNull()
   })
 
+  it("o Sair do cabeçalho tem alvo de clique de botão, não de link pequeno", async () => {
+    await render()
+    const header = container.querySelector("header")!
+    const signOutButton = button("Sair", header)
+    // Nome acessível e comportamento inalterados; só a área clicável e a
+    // moldura acompanham os botões vizinhos (Entrar/Novo aviso).
+    expect(signOutButton.textContent?.trim()).toBe("Sair")
+    expect(signOutButton.type).toBe("button")
+    expect(signOutButton.className).toContain("border")
+    expect(signOutButton.className).toContain("px-3")
+    expect(signOutButton.className).toContain("py-2")
+    expect(signOutButton.className).toContain("whitespace-nowrap")
+    expect(signOutButton.className).not.toContain("underline")
+    expect(signOutButton.className).not.toContain("text-xs")
+  })
+
   it("o botão Meus avisos do perfil ativa o filtro e fecha o painel", async () => {
     await render()
     await click(

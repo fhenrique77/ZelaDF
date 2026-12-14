@@ -1289,9 +1289,13 @@ function UserBadge({
           {name}
         </span>
       </button>
+      {/* Mesmo alvo de clique e moldura dos botões vizinhos do cabeçalho
+          (Entrar/Novo aviso), em vez de um link sublinhado pequeno colado
+          no selo do perfil. */}
       <button
+        type="button"
         onClick={signOut}
-        className="text-xs text-ash underline underline-offset-2 hover:text-terracota"
+        className="whitespace-nowrap border border-line px-3 py-2 font-display text-sm font-semibold text-ink transition-colors hover:border-terracota hover:text-terracota"
       >
         Sair
       </button>
