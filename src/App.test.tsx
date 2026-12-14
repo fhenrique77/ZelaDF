@@ -39,6 +39,14 @@ const mocks = vi.hoisted(() => ({
     | ((e: { latlng: { lat: number; lng: number } }) => void)
     | null,
   mapEvents: {} as Record<string, () => void>,
+  // Marcadores imperativos do rascunho (L.marker), para provar que o
+  // cancelamento remove o pin do mapa.
+  leafletMarker: vi.fn(),
+  draftMarkers: [] as {
+    coords: [number, number]
+    addTo: ReturnType<typeof vi.fn>
+    remove: ReturnType<typeof vi.fn>
+  }[],
 }))
 
 vi.mock("react-leaflet", () => ({
@@ -76,7 +84,9 @@ vi.mock("react-leaflet", () => ({
     return mocks.map
   },
 }))
-vi.mock("leaflet", () => ({ default: { divIcon: vi.fn() } }))
+vi.mock("leaflet", () => ({
+  default: { divIcon: vi.fn(), marker: mocks.leafletMarker },
+}))
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({ ...mocks.auth, signOut: vi.fn() }),
   displayName: () => "Conta de teste",
@@ -220,6 +230,18 @@ beforeEach(() => {
   mocks.auth.user = { id: "test-user" }
   mocks.view = { lat: -15.79, lng: -47.88, zoom: 12 }
   mocks.mapEvents = {}
+  // resetAllMocks apaga a implementação: reinstala o L.marker registrando
+  // cada pin de rascunho criado, com addTo/remove observáveis.
+  mocks.draftMarkers = []
+  mocks.leafletMarker.mockImplementation((coords: [number, number]) => {
+    const marker: (typeof mocks.draftMarkers)[number] = {
+      coords,
+      addTo: vi.fn(() => marker),
+      remove: vi.fn(),
+    }
+    mocks.draftMarkers.push(marker)
+    return marker
+  })
   serverReports = [{ ...reportA }, { ...reportB }]
   serverVotes = new Set()
   mocks.fetchReports.mockImplementation(async () => response())
@@ -884,13 +906,20 @@ describe("marcar local por coordenadas", () => {
     expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.7939, -47.8828], 15, {
       duration: 0.8,
     })
+    // O pin do rascunho está no mapa enquanto o formulário está aberto.
+    expect(mocks.draftMarkers).toHaveLength(1)
+    expect(mocks.draftMarkers[0].coords).toEqual([-15.7939, -47.8828])
+    expect(mocks.draftMarkers[0].addTo).toHaveBeenCalledWith(mocks.map)
+    expect(mocks.draftMarkers[0].remove).not.toHaveBeenCalled()
 
-    // Cancelar só fecha o formulário: nenhum voo de volta à vista geral.
+    // Cancelar fecha o formulário e remove o pin do ponto, sem voo de
+    // volta: o mapa continua zoomado onde estava, só sem o marcador.
     mocks.map.flyTo.mockClear()
     await click(button("Cancelar"))
 
     expect(mocks.map.flyTo).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain("Publicar aviso")
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
   })
 
   it("leva o mapa ao ponto tocado e o mantém lá ao cancelar o formulário", async () => {
@@ -909,12 +938,60 @@ describe("marcar local por coordenadas", () => {
     expect(mocks.map.flyTo).toHaveBeenCalledWith([-15.8, -47.9], 15, {
       duration: 0.8,
     })
+    expect(mocks.draftMarkers).toHaveLength(1)
+    expect(mocks.draftMarkers[0].coords).toEqual([-15.8, -47.9])
+    expect(mocks.draftMarkers[0].remove).not.toHaveBeenCalled()
 
     mocks.map.flyTo.mockClear()
     await click(button("Cancelar"))
 
     expect(mocks.map.flyTo).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain("Publicar aviso")
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
+  })
+
+  it("fechar o formulário pelo X remove o pin e mantém o zoom no ponto", async () => {
+    await render()
+    await click(button("Novo aviso"))
+    await act(async () => {
+      mocks.mapClick!({ latlng: { lat: -15.8, lng: -47.9 } })
+    })
+    expect(container.textContent).toContain("Publicar aviso")
+    expect(mocks.draftMarkers).toHaveLength(1)
+
+    mocks.map.flyTo.mockClear()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Cancelar"]',
+      )!,
+    )
+
+    expect(mocks.map.flyTo).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain("Publicar aviso")
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
+  })
+
+  it("cancelar na etapa de marcar o ponto não deixa pin nem reabre o fluxo", async () => {
+    await render()
+    await click(button("Novo aviso"))
+    await act(async () => {
+      mocks.mapClick!({ latlng: { lat: -15.8, lng: -47.9 } })
+    })
+    await click(button("Cancelar"))
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
+
+    // Novo fluxo, cancelado ainda no banner de marcar o ponto: nenhum pin
+    // novo é criado e o removido não volta.
+    await click(button("Novo aviso"))
+    expect(container.textContent).toContain("Toque no mapa para marcar o local")
+    await click(button("cancelar"))
+
+    expect(container.textContent).not.toContain(
+      "Toque no mapa para marcar o local",
+    )
+    expect(container.textContent).not.toContain("Publicar aviso")
+    expect(mocks.draftMarkers).toHaveLength(1)
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
   })
 
   it("rejeita coordenadas fora do intervalo sem abrir o formulário", async () => {
