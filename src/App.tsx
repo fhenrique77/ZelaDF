@@ -982,8 +982,11 @@ export default function App() {
             </div>
           )}
 
-          {/* Map controls: GPS + Refresh */}
-          <div className="absolute right-3 top-3 z-[500] flex flex-col items-end gap-2">
+          {/* Map controls: GPS + Refresh. Inset de 1rem (right-4/top-4, o
+              mesmo respiro da legenda e do cabeçalho) mais a safe-area
+              lateral, para o botão e o aviso "Atualizado ✓" não encostarem
+              na borda direita do mapa nem em telas com notch em paisagem. */}
+          <div className="safe-sides absolute right-4 top-4 z-[500] flex flex-col items-end gap-2">
             <button
               type="button"
               onClick={handleGps}
