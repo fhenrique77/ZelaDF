@@ -409,7 +409,7 @@ export function NewReportForm({
               onChange={(e) => setDescription(e.target.value)}
               maxLength={REPORT_LIMITS.descriptionMax}
               rows={3}
-              placeholder="Detalhe o problema, há quanto tempo, riscos…"
+              placeholder="Ex.: Buraco fundo há duas semanas; carros desviam pela contramão."
               className={`${inputCls} resize-none`}
             />
           </Field>
