@@ -2,7 +2,11 @@ import { useEffect, useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { CommunityBlocks } from "./CommunitySafety"
 import { STATUS_LABEL, type Report } from "./data"
-import { accountTypeLabel } from "./lib/privacy"
+import {
+  accountTypeLabel,
+  PROFILE_NAME_MAX_LENGTH,
+  PROFILE_NAME_TOO_LONG_MESSAGE,
+} from "./lib/privacy"
 
 /**
  * Perfil da conta autenticada. Mostra somente o rótulo privado da conta
@@ -74,6 +78,14 @@ export function ProfilePanel({
 
   const saveName = async () => {
     if (nameUnchanged || savingName) return
+    // O maxLength do campo já barra digitar além do teto; esta checagem
+    // cobre um nome armazenado mais longo (ex.: vindo do provedor) e
+    // garante o aviso em português sem chamar o serviço.
+    if (name.trim().length > PROFILE_NAME_MAX_LENGTH) {
+      setNameSaved(null)
+      setNameError(PROFILE_NAME_TOO_LONG_MESSAGE)
+      return
+    }
     setSavingName(true)
     setNameError(null)
     setNameSaved(null)
@@ -142,15 +154,18 @@ export function ProfilePanel({
               id="profile-name"
               aria-label="Nome"
               value={name}
+              maxLength={PROFILE_NAME_MAX_LENGTH}
               onChange={(e) => {
                 setName(e.target.value)
                 setNameSaved(null)
+                setNameError(null)
               }}
               disabled={savingName}
               className="w-full border border-line bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50"
             />
             <p className="mt-1.5 text-xs leading-relaxed text-ash">
-              Seu nome é privado e só aparece para você. Os avisos continuam
+              Seu nome é privado e só aparece para você, com no máximo{" "}
+              {PROFILE_NAME_MAX_LENGTH} caracteres. Os avisos continuam
               assinados como “Cidadão”.
             </p>
             <div className="mt-2 flex gap-2">

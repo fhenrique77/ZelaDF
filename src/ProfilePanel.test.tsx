@@ -261,6 +261,28 @@ describe("ProfilePanel", () => {
     )
   })
 
+  it("limita o nome a 80 caracteres e avisa sem salvar acima do teto", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+    expect(nameInput().maxLength).toBe(80)
+
+    await setInputValue(nameInput(), "a".repeat(81))
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).not.toHaveBeenCalled()
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "O nome pode ter no máximo 80 caracteres.",
+    )
+    expect(container.querySelector('[role="status"]')).toBeNull()
+
+    await setInputValue(nameInput(), "a".repeat(80))
+    await act(async () => button("Salvar nome").click())
+    expect(callbacks.onUpdateDisplayName).toHaveBeenCalledWith("a".repeat(80))
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Nome salvo.",
+    )
+  })
+
   it("confirma visivelmente ao salvar o nome e ao removê-lo", async () => {
     await renderPanel(
       panelUser({ user_metadata: { full_name: "Maria da Silva" } }),

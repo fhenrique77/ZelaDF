@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { logger } from "../lib/observability"
+import {
+  PROFILE_NAME_MAX_LENGTH,
+  PROFILE_NAME_TOO_LONG_MESSAGE,
+} from "../lib/privacy"
 import { otpRetrySeconds, startOtpCooldown } from "./otpCooldown"
 
 type AuthGateway = Pick<SupabaseClient["auth"], "signInWithOAuth" | "signInWithOtp" | "verifyOtp" | "signUp" | "signInWithPassword" | "signOut" | "updateUser">
@@ -120,6 +124,9 @@ export function createAuthService(auth: AuthGateway | null) {
       // já alimenta o rótulo privado da conta. Sem nome, a chamada mantém
       // exatamente o formato anterior. Nada é exibido como autoria pública.
       const fullName = name?.trim()
+      if (fullName && fullName.length > PROFILE_NAME_MAX_LENGTH) {
+        return { error: PROFILE_NAME_TOO_LONG_MESSAGE }
+      }
       const options = { ...(fullName ? { data: { full_name: fullName } } : {}), ...(captchaToken ? { captchaToken } : {}) }
       const { error } = await auth.signUp({ phone, password, ...(Object.keys(options).length ? { options } : {}) })
       return { error: translateAuthError(error?.message ?? null) }
@@ -141,6 +148,9 @@ export function createAuthService(auth: AuthGateway | null) {
       // já alimenta o rótulo da conta. Limpar o nome grava null para o
       // rótulo voltar ao fallback. Nada é exibido como autoria pública.
       const fullName = name.trim() || null
+      if (fullName && fullName.length > PROFILE_NAME_MAX_LENGTH) {
+        return { error: PROFILE_NAME_TOO_LONG_MESSAGE }
+      }
       const { error } = await auth.updateUser({
         data: { full_name: fullName },
       })
