@@ -109,6 +109,12 @@ test("login por e-mail trata falha, verifica código e encerra sessão", async (
     page.getByRole("heading", { name: "Entrar no ZelaDF" }),
   ).toBeHidden()
   await page.getByRole("button", { name: "Sair", exact: true }).click()
+  // A saída pede confirmação antes de encerrar a sessão.
+  await expect(
+    page.getByRole("alertdialog", { name: "Sair da conta?" }),
+  ).toBeVisible()
+  expect(backend.count("/auth/v1/logout")).toBe(0)
+  await page.getByRole("button", { name: "Sair da conta", exact: true }).click()
   await expect(
     page.getByRole("button", { name: "Entrar", exact: true }),
   ).toBeVisible()

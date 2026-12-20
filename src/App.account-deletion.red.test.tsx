@@ -261,6 +261,11 @@ describe("account deletion mounted through the real App", () => {
 
     await click("Sair")
 
+    // A saída pede confirmação: o primeiro clique não desloga.
+    expect(mocks.signOut).not.toHaveBeenCalled()
+
+    await click("Sair da conta")
+
     await renderApp()
 
     expect(mocks.signOut).toHaveBeenCalledOnce()
