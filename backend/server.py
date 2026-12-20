@@ -24,6 +24,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.datastructures import MutableHeaders
 
 
 PUBLIC_COLUMNS = "id,category,title,description,ra,address,lat,lng,photo_url,status,confirmations,created_at"
@@ -105,6 +106,54 @@ app = FastAPI(title="ZelaDF API", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 # Inside request_context and CORS: preserve error envelope, request ID and headers.
 app.add_middleware(RequestBoundary, max_body=MAX_JSON_BODY)
+
+# JSON API: nothing here should be framed, sniffed or loaded as a document.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+    "Content-Security-Policy": (
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    ),
+}
+
+
+class SecurityHeadersMiddleware:
+    """Apply security headers outside CORS (registered last, below).
+
+    CORSMiddleware answers preflight itself, before request_context runs,
+    so headers set there never reached preflight responses. Pure ASGI and
+    response-start only: no body buffering, no change to CORS policy.
+    Responses generated before the app runs (e.g. a platform 500) still
+    bypass this layer and are not covered.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_security_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(raw=message.setdefault("headers", []))
+                for name, value in SECURITY_HEADERS.items():
+                    headers[name] = value
+                # Reads can include ownership, private votes and account-specific visibility.
+                if scope.get("path", "").startswith("/api/v1/"):
+                    headers["Cache-Control"] = "no-store"
+                # request_context owns the ID (it matches the error envelope);
+                # only preflight, which never reaches it, needs one minted here.
+                if "x-request-id" not in headers:
+                    headers["X-Request-ID"] = str(uuid.uuid4())
+            await send(message)
+
+        await self.app(scope, receive, send_with_security_headers)
+
+
 def logged_client_build(request: Request):
     supplied = request.headers.get("X-ZelaDF-Client", "")
     configured = os.getenv("API_KNOWN_CLIENT_BUILDS", "").split(",")[:20]
@@ -139,18 +188,9 @@ async def request_context(request: Request, call_next):
                 # Exception messages can contain upstream URLs, headers or user data.
                 log.error("unhandled_api_failure")
                 response = error_response(request, ApiFailure(503, "dependency_unavailable", "Serviço indisponível."))
+    # Security headers and Cache-Control are applied by
+    # SecurityHeadersMiddleware, outside CORS, so preflight gets them too.
     response.headers["X-Request-ID"] = request.state.request_id
-    # JSON API: nothing here should be framed, sniffed or loaded as a document.
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
-    response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-    )
-    # Reads can include ownership, private votes and account-specific visibility.
-    if request.url.path.startswith("/api/v1/"):
-        response.headers["Cache-Control"] = "no-store"
     log.info("request method=%s route=%s status=%s duration_ms=%d request_id=%s client=%s", logged_method(request), request.scope.get("route").path if request.scope.get("route") else "unknown", response.status_code, round((time.monotonic() - start) * 1000), request.state.request_id, logged_client_build(request))
     return response
 
@@ -191,10 +231,13 @@ def valid_cors_origins(raw: str):
     return origins
 
 
-# Keep CORS outermost so errors returned by request_context retain CORS headers.
+# Keep CORS outside request_context so errors it returns retain CORS headers.
 origins = valid_cors_origins(os.getenv("API_CORS_ORIGINS", ""))
 if origins:
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Idempotency-Key", "Content-Type", "X-ZelaDF-Client"], allow_credentials=False, expose_headers=["Retry-After", "X-Request-ID"])
+# Registered last, so outermost: also covers CORS preflight responses,
+# which CORSMiddleware short-circuits before request_context.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def error_response(request: Request, error: ApiFailure):
