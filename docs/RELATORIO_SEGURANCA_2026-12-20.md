@@ -2,7 +2,7 @@
 
 Resumo público da auditoria não destrutiva solicitada pelo proprietário em 20 de dezembro de 2026, no mesmo formato das de [07/12/2026](RELATORIO_SEGURANCA_2026-12-07.md) e [12/12/2026](RELATORIO_SEGURANCA_2026-12-12.md). Registra evidências, limitações e acompanhamento, sem dados de usuários, credenciais ou detalhes operacionais desnecessários de achados ainda abertos.
 
-**Veredito:** o código continua forte e sem regressão desde 12/12/2026, mas a proteção operacional segue a mesma: a camada de segurança está **preparada, não ativada em produção**. Nenhum achado novo de severidade alta foi encontrado; um novo de severidade média condicional à ativação e o restante baixo ou informativo.
+**Veredito:** não foram observadas regressões no escopo testado desde 12/12/2026; as proteções de CAPTCHA, sanitização e rate limiting seguem preparadas, sem ativação operacional comprovada em produção. Houve avanços pontuais no banco de produção. Nenhum achado novo de severidade alta foi encontrado; um novo de severidade média condicional à ativação e o restante baixo ou informativo.
 
 ## Escopo e método
 
@@ -12,10 +12,10 @@ Resumo público da auditoria não destrutiva solicitada pelo proprietário em 20
 
 ## O que mudou desde 12/12/2026
 
-- **PR #67 integrado — superfície pública da API fechada:** documentação/OpenAPI desligados, cabeçalhos de segurança em toda resposta da API, CORS somente com origens exatas HTTPS (configuração inválida desliga o CORS, fail-closed) e `/ready` com cache curto em processo em vez de chamar o provedor de autenticação a cada requisição.
+- **PR #67 integrado — superfície pública da API fechada:** documentação/OpenAPI desligados, cabeçalhos de segurança nas respostas normais da API (lacuna de preflight tratada no #88), CORS somente com origens exatas HTTPS (configuração inválida desliga o CORS, fail-closed) e `/ready` com cache curto em processo em vez de chamar o provedor de autenticação a cada requisição.
 - **PR #68 integrado — limites de leitura:** prazo total e teto de chunks na leitura do corpo, orçamento de foto somente após Bearer sintaticamente válido e sanitizador de fotos recusando operar sem rate limiting ligado.
-- **PR #69 integrado — menor privilégio no banco:** coluna de operador fora do grant de leitura e quota de tokens de push por conta. É código e migration no repositório; a aplicação remota não é comprovada pelo repositório e continua condicionada à auditoria do baseline (issue #44).
-- **PR #66 e quotas de 12/12** (contagem de autores bloqueados isolada por conta; quotas de voto, relatório, foto e push; rate limiting e atestação) seguem no código, com promoção a produção ainda pendente.
+- **PR #69 integrado — menor privilégio no banco:** coluna de operador fora do grant de leitura e quota de tokens de push por conta. Aplicação pontual em produção documentada em [#69](https://github.com/fhenrique77/ZelaDF/pull/69) em 13/12; grants, trigger e índice verificados. Não equivale à reconciliação do baseline (issue #44).
+- **PR #66:** RPC de contagem de bloqueios aplicada pontualmente em produção, conforme [registro](https://github.com/fhenrique77/ZelaDF/pull/66). As migrations de quota de voto, limitador e atestação foram aplicadas em staging com flags/gate desligados ([#58](https://github.com/fhenrique77/ZelaDF/pull/58)); promoção integral pendente.
 - **PRs #71–#85 (interface) integrados e validados ao vivo:** sem superfície nova de segurança. A única adição de armazenamento local é a última aba usada no diálogo de login, sem dado pessoal e validada na leitura.
 - **Correção de leitura sobre um conhecido:** o fail-closed de propriedade de foto, do PR #43 fechado sem merge, está presente no código atual por outra via — guardas no banco exigem autor, pasta e dono coincidentes e URL na origem do projeto. Ressalvas: URLs legadas inalteradas seguem editáveis, a aplicação em produção não está comprovada e, no backend, metadados ausentes ainda têm caminho parcialmente fail-open, atenuado pela exigência de pasta do próprio usuário.
 
@@ -71,11 +71,11 @@ Nenhum desses PRs ativa proteção em produção por si só.
 
 ## Estado das issues anteriores
 
-- **#44 (estado remoto) — aberta, é a trava-mestra.** O código endurecido está completo, mas a produção segue documentada sem histórico de migrations reconciliado, sem as tabelas/funções novas, com bucket público e sem backup restaurável demonstrado. Enquanto não houver backup demonstrado, auditoria de baseline e promoção, nada pode ser dado como corrigido em produção — inclusive a migration do PR #69.
+- **#44 (estado remoto) — aberta, é a trava-mestra.** O código endurecido está completo, mas a produção segue documentada sem histórico de migrations reconciliado, sem a fila de jobs de exclusão documentada, com bucket público e sem backup restaurável demonstrado. Enquanto não houver backup demonstrado, auditoria de baseline e promoção, não se pode considerar o conjunto reconciliado; as exceções dos PRs #66 e #69 devem ser registradas no baseline.
 - **#45 (Auth) — aberta.** Turnstile pronto e fail-closed no código, não ativado; posse do celular não verificada no código; política de senha e limites reais são configuração externa não verificável pelo repositório.
 - **#46 (EXIF) — aberta.** Sanitização e atestação prontas e fail-closed quando ligadas; desligadas por padrão, bucket de produção documentado público e acervo legado sem inventário. Fechar exige ativação, validação em Storage real e tratamento do legado.
 - **#47 (abuso votos/API) — aberta, implementação completa no código.** Quotas e rate limiting com travas anti-corrida; falta promoção, login do limitador, semântica HTTP adequada no Storage e teste de carga/pool antes de ligar.
-- **#48 (baixa severidade) — aberta nos itens conhecidos:** identificador do autor no caminho da foto, sem limite geográfico, oráculos para visitante, nome de perfil sem teto no servidor, chave do Firebase e revogação de credencial antiga sem evidência no repositório. Nenhum item regrediu; o endurecimento de propriedade de foto foi o único avanço no perímetro.
+- **#48 (baixa severidade) — aberta nos itens conhecidos:** identificador do autor no caminho da foto, sem limite geográfico, oráculos para visitante, nome de perfil sem teto no servidor, chave do Firebase e revogação de credencial antiga sem evidência no repositório. Nenhuma regressão observada no escopo; houve também os avanços pontuais de menor privilégio e contagem de bloqueios documentados acima.
 
 ## Resultados da verificação no navegador (20/12/2026)
 
