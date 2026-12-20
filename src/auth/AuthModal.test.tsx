@@ -104,6 +104,34 @@ describe("acessibilidade do modal", () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it("cabe em janela baixa com rolagem interna e ✕ sempre alcançável", async () => {
+    await renderModal()
+    const dialog = container.querySelector('[role="dialog"]')!
+    // Altura limitada à janela (fundo com p-4) e rolagem dentro do
+    // diálogo: o topo não vaza para fora da tela em janela baixa.
+    expect(dialog.className).toContain("max-h-full")
+    expect(dialog.className).toContain("overflow-y-auto")
+    // Cabeçalho fixo no topo da área rolável: o ✕ não some ao rolar.
+    const header = container.querySelector(
+      'button[aria-label="Fechar"]',
+    )!.parentElement!
+    expect(header.className).toContain("sticky")
+    expect(header.className).toContain("top-0")
+  })
+
+  it("fecha com Escape mesmo se a propagação do evento for interrompida", async () => {
+    const onClose = await renderModal()
+    const dialog = container.querySelector('[role="dialog"]')!
+    dialog.addEventListener("keydown", (event) => event.stopPropagation())
+    const input = container.querySelector('input[type="email"]')!
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      )
+    })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it("não fecha com Escape enquanto um envio está carregando", async () => {
     mocks.signInWithGoogle.mockReturnValueOnce(new Promise(() => {}))
     const onClose = await renderModal()

@@ -183,6 +183,22 @@ describe("ProfilePanel", () => {
     expect(callbacks.onClose).toHaveBeenCalledOnce()
   })
 
+  it("fecha com Escape e mantém o ✕ alcançável em janela baixa", async () => {
+    await renderPanel(panelUser())
+
+    const dialog = container.querySelector('[role="dialog"]')!
+    expect(dialog.className).toContain("max-h-[90dvh]")
+    expect(dialog.className).toContain("overflow-y-auto")
+    const header = labelledButton("Fechar perfil").parentElement!
+    expect(header.className).toContain("sticky")
+    expect(header.className).toContain("top-0")
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    })
+    expect(callbacks.onClose).toHaveBeenCalledOnce()
+  })
+
   it("reflete o filtro ativo no botão Meus avisos", async () => {
     await renderPanel(panelUser(), true)
 

@@ -173,8 +173,10 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
         if (!loading) onClose()
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    // Fase de captura: o Escape fecha mesmo se algum elemento entre o
+    // foco e a janela (mapa, campo) interromper a propagação do evento.
+    window.addEventListener("keydown", handleKeyDown, true)
+    return () => window.removeEventListener("keydown", handleKeyDown, true)
   }, [loading, onClose])
 
   useEffect(() => {
@@ -324,11 +326,15 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
         tabIndex={-1}
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="animate-drop w-full max-w-sm border border-line bg-paper shadow-2xl"
+        // max-h-full (o fundo tem p-4) + rolagem interna: em janela baixa
+        // o diálogo cabe na tela em vez de vazar pelo topo, como já fazem
+        // o perfil e o novo aviso. O cabeçalho fixo mantém o ✕ alcançável
+        // mesmo com o conteúdo rolado.
+        className="animate-drop scroll-thin max-h-full w-full max-w-sm overflow-y-auto border border-line bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-5 py-3">
           <div>
             <h2 id="auth-modal-title" className="font-display text-lg font-bold">Entrar no ZelaDF</h2>
             <p className="font-mono text-[10px] uppercase tracking-wider text-ash">
