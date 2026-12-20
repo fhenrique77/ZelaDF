@@ -20,9 +20,10 @@ describe("push desativado no servidor", () => {
   })
 
   it.each([undefined, "false", "TRUE", "1"])(
-    "responde 503 sem inicializar Firebase ou Supabase com flag %s",
+    "responde 401 uniforme sem inicializar Firebase ou Supabase com flag %s",
     async (flag) => {
       vi.stubEnv("PUSH_ENABLED", flag)
+      vi.stubEnv("PUSH_SECRET", undefined)
       // Valor fictício e inválido: o bloqueio deve ocorrer antes de interpretá-lo.
       vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "invalid-test-credential")
       const logs = vi
@@ -38,10 +39,9 @@ describe("push desativado no servidor", () => {
         response as unknown as VercelResponse,
       )
 
-      expect(response.status).toHaveBeenCalledWith(503)
-      expect(response.json).toHaveBeenCalledWith({
-        error: "Push service unavailable",
-      })
+      // Sem autenticação, a resposta não revela se o push está configurado.
+      expect(response.status).toHaveBeenCalledWith(401)
+      expect(response.json).toHaveBeenCalledWith({ error: "Unauthorized" })
       expect(cert).not.toHaveBeenCalled()
       expect(getApps).not.toHaveBeenCalled()
       expect(initializeApp).not.toHaveBeenCalled()
@@ -52,4 +52,34 @@ describe("push desativado no servidor", () => {
       )
     },
   )
+
+  it("responde 503 somente após autenticar, ainda sem inicializar clientes", async () => {
+    vi.stubEnv("PUSH_ENABLED", "false")
+    vi.stubEnv("PUSH_SECRET", "test-secret")
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "invalid-test-credential")
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const response = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    }
+
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "test-secret" },
+        body: {},
+      } as VercelRequest,
+      response as unknown as VercelResponse,
+    )
+
+    expect(response.status).toHaveBeenCalledWith(503)
+    expect(response.json).toHaveBeenCalledWith({
+      error: "Push service unavailable",
+    })
+    expect(cert).not.toHaveBeenCalled()
+    expect(getApps).not.toHaveBeenCalled()
+    expect(initializeApp).not.toHaveBeenCalled()
+    expect(getMessaging).not.toHaveBeenCalled()
+    expect(createClient).not.toHaveBeenCalled()
+  })
 })

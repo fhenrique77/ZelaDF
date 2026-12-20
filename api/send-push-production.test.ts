@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { cert, getApps, initializeApp } from "firebase-admin/app"
 import { getMessaging } from "firebase-admin/messaging"
 import { createClient } from "@supabase/supabase-js"
@@ -100,4 +100,99 @@ it("consulta reivindicação e tokens no Supabase, envia no FCM e remove apenas 
   expect(cert).toHaveBeenCalledOnce()
   expect(getApps).toHaveBeenCalledOnce()
   expect(initializeApp).toHaveBeenCalledOnce()
+})
+
+describe("autenticação antes da inicialização", () => {
+  function stubProductionEnv() {
+    vi.stubEnv("PUSH_ENABLED", "true")
+    vi.stubEnv("PUSH_SECRET", "test-secret")
+    vi.stubEnv("VITE_SUPABASE_URL", "https://test.supabase.co")
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
+    // Inválido de propósito: nada pode interpretá-lo antes de autenticar.
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "invalid-test-credential")
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+  }
+
+  function createResponse() {
+    return {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    }
+  }
+
+  function expectNothingInitialized() {
+    expect(createClient).not.toHaveBeenCalled()
+    expect(cert).not.toHaveBeenCalled()
+    expect(getApps).not.toHaveBeenCalled()
+    expect(initializeApp).not.toHaveBeenCalled()
+    expect(getMessaging).not.toHaveBeenCalled()
+  }
+
+  it("rejeita segredo incorreto com 401 sem construir clientes nem ler a service account", async () => {
+    stubProductionEnv()
+    const response = createResponse()
+
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "wrong-secret" },
+        body: {},
+      } as VercelRequest,
+      response as unknown as VercelResponse,
+    )
+
+    expect(response.status).toHaveBeenCalledWith(401)
+    expect(response.json).toHaveBeenCalledWith({ error: "Unauthorized" })
+    expectNothingInitialized()
+  })
+
+  it("rejeita com o mesmo 401 quando o segredo não está configurado", async () => {
+    stubProductionEnv()
+    vi.stubEnv("PUSH_SECRET", undefined)
+    const response = createResponse()
+
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "test-secret" },
+        body: {},
+      } as VercelRequest,
+      response as unknown as VercelResponse,
+    )
+
+    expect(response.status).toHaveBeenCalledWith(401)
+    expect(response.json).toHaveBeenCalledWith({ error: "Unauthorized" })
+    expectNothingInitialized()
+  })
+
+  it.each([
+    "http://test.supabase.co",
+    "https://user:pass@test.supabase.co",
+    "https://test.supabase.co?redirect=1",
+    "https://test.supabase.co#fragment",
+    "not-a-url",
+  ])(
+    "recusa URL do Supabase inválida (%s) antes de usar a chave service_role",
+    async (url) => {
+      stubProductionEnv()
+      vi.stubEnv("VITE_SUPABASE_URL", url)
+      vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "{}")
+      const response = createResponse()
+
+      await handler(
+        {
+          method: "POST",
+          headers: { authorization: "test-secret" },
+          body: {},
+        } as VercelRequest,
+        response as unknown as VercelResponse,
+      )
+
+      expect(response.status).toHaveBeenCalledWith(503)
+      expect(response.json).toHaveBeenCalledWith({
+        error: "Push service unavailable",
+      })
+      expectNothingInitialized()
+    },
+  )
 })
