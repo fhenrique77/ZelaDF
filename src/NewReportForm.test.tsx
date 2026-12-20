@@ -314,3 +314,23 @@ describe("publish button and address suggestion", () => {
     expect(container.textContent).not.toContain("Sugestão diferente")
   })
 })
+
+describe("janela baixa", () => {
+  it("limita a altura com rolagem interna e mantém o ✕ alcançável", () => {
+    const form = container.querySelector("form")!
+    expect(form.className).toContain("max-h-full")
+    expect(form.className).toContain("overflow-y-auto")
+    const header = container.querySelector(
+      'button[aria-label="Cancelar"]',
+    )!.parentElement!
+    expect(header.className).toContain("sticky")
+    expect(header.className).toContain("top-0")
+  })
+
+  it("Escape não descarta o aviso em edição", async () => {
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    })
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+})

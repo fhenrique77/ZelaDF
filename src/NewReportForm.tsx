@@ -220,7 +220,10 @@ export function NewReportForm({
         onSubmit={submit}
         className="animate-drop scroll-thin max-h-full w-full max-w-md overflow-y-auto border border-line bg-paper shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        {/* Cabeçalho fixo: o ✕ continua alcançável com o formulário
+            rolado em janela baixa. Sem Escape aqui: fechar descartaria
+            o aviso em edição (o fundo também não fecha). */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-5 py-3">
           <div>
             <h2 className="font-display text-lg font-bold">Novo aviso</h2>
             <p className="font-mono text-[10px] uppercase tracking-wider text-ash">

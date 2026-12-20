@@ -54,6 +54,19 @@ export function ProfilePanel({
     const timer = setTimeout(() => setNameSaved(null), 4000)
     return () => clearTimeout(timer)
   }, [nameSaved])
+
+  // Escape fecha, como o clique no fundo e como no diálogo de login.
+  // Fase de captura para nenhum elemento intermediário reter o evento.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown, true)
+    return () => window.removeEventListener("keydown", handleKeyDown, true)
+  }, [onClose])
   const nameUnchanged = name.trim() === storedName.trim()
   // Somente os avisos da própria conta, limitados à área do mapa carregada
   // (até 200 avisos); sem nova busca — usa os reports já carregados no App.
@@ -84,10 +97,12 @@ export function ProfilePanel({
       <div
         role="dialog"
         aria-label="Perfil e meus avisos"
-        className="animate-drop max-h-[90dvh] w-full max-w-sm overflow-y-auto border border-line bg-paper shadow-2xl"
+        className="animate-drop scroll-thin max-h-[90dvh] w-full max-w-sm overflow-y-auto border border-line bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        {/* Cabeçalho fixo: o ✕ continua alcançável com o conteúdo rolado
+            em janela baixa. */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-5 py-3">
           <h2 className="font-display text-lg font-bold">Perfil</h2>
           <button
             type="button"
