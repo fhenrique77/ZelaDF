@@ -38,21 +38,41 @@ supabase/
 `- HISTORICAL_SQL.sha256   # integridade dos SQLs históricos da raiz
 ```
 
-| Versão | Responsabilidade | Estado remoto |
+A tabela abaixo cobre as 31 migrations presentes em `supabase/migrations/`. Na coluna de estado, **produção é o ambiente de referência**, salvo menção expressa a staging. Presença no repositório, ensaio com rollback ou aplicação em staging **não comprova** aplicação em produção, e esta tabela não é uma verificação remota atual: o estado de produção permanece **não verificado** até a auditoria do baseline remoto (issue #44). Não execute `db push`, `migration repair` nem aplicação manual de qualquer migration abaixo em produção antes dessa auditoria, da reconciliação do histórico/baseline e da confirmação de backup restaurável, conforme o procedimento desta página. Reparos pontuais de `supabase/repairs/` e a aplicação documentada da migration de comunidade não equivalem a aplicar este histórico reconstruído.
+
+| Versão | Responsabilidade | Estado remoto documentado |
 | --- | --- | --- |
-| `20260903000100` | tabelas, RLS histórica e índices básicos | Não verificado |
-| `20260903000200` | autoria e identidade de voto | Não verificado |
-| `20260903000300` | bucket e policy histórica de upload | Não verificado |
-| `20260904000100` | índices de consulta por viewport | Documentado como não aplicado |
-| `20260904000200` | constraints e policies de fotos | Documentado como não aplicado |
-| `20260904000300` | saneamento irreversível da identidade pública | Documentado como não aplicado |
-| `20260904000400` | tabela, constraints, RLS e reatribuição de tokens push | Documentado como não aplicado |
-| `20260904000500` | operador interno, RPC, transições e histórico de status | Documentado como não aplicado |
-| `20260905000100` | voto idempotente, contador transacional e bloqueio de escrita direta | Documentado como não aplicado |
-| `20260905000200` | autorização de avisos/votos, FKs Auth, consultas de autoria e Storage por proprietário | Documentado como não aplicado |
-| `20260905000300` | fila privada de solicitações de exclusão e RPC idempotente por sessão Auth | Somente local; não aplicada |
-| `20260924000200` | job privado de execução da exclusão, bloqueio de escritas e RPCs administrativas de inventário/purga/conclusão | Somente local; não aplicada |
-| `20260925000100` | evento push com payload mínimo e reivindicação única por histórico autorizado, exclusiva do serviço | Somente local; não aplicada |
+| `20260903000100` | tabelas, RLS histórica e índices básicos | Produção não verificada; baseline reconstruído |
+| `20260903000200` | autoria e identidade de voto | Produção não verificada; baseline reconstruído |
+| `20260903000300` | bucket e policy histórica de upload | Produção não verificada; baseline reconstruído |
+| `20260904000100` | índices de consulta por viewport | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260904000200` | constraints e policies de fotos | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260904000300` | saneamento irreversível da identidade pública | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260904000400` | tabela, constraints, RLS e reatribuição de tokens push | Produção: aplicação não comprovada, com divergência histórica em `push_tokens` registrada acima; incluída na inicialização de staging documentada acima |
+| `20260904000500` | operador interno, RPC, transições e histórico de status | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260905000100` | voto idempotente, contador transacional e bloqueio de escrita direta | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260905000200` | autorização de avisos/votos, FKs Auth, consultas de autoria e Storage por proprietário | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260905000300` | fila privada de solicitações de exclusão e RPC idempotente por sessão Auth | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260913000100` | comunidade: consentimentos, bloqueios, avisos ocultos e denúncias privadas | Documentada como aplicada em implantação coordenada (ver `STATUS.md` e `release/`); não reaplicar; histórico/baseline seguem não reconciliados |
+| `20260924000100` | criação idempotente de avisos para o caminho de escrita FastAPI | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260924000200` | job privado de execução da exclusão, bloqueio de escritas e RPCs administrativas de inventário/purga/conclusão | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260925000100` | evento push com payload mínimo e reivindicação única por histórico autorizado, exclusiva do serviço | Produção: aplicação não comprovada; incluída na inicialização de staging até `20260926000400` documentada acima |
+| `20260926000100` | limpeza transacional de fotos: reserva/tombstone e guard de reassociação | Produção: aplicação não comprovada; staging inicializado até esta série, documentado acima |
+| `20260926000200` | correção do guard de limpeza de fotos | Produção: aplicação não comprovada; staging documentado acima |
+| `20260926000300` | retomada da limpeza de fotos interrompida após remoção no Storage | Produção: aplicação não comprovada; staging documentado acima |
+| `20260926000400` | normalização de caminhos de foto na limpeza e recusa de caminhos codificados | Produção: aplicação não comprovada; staging documentado acima |
+| `20261002000100` | foto gerenciada só pode ser vinculada pelo proprietário no Storage (ZDF-01) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261003000100` | fotos de avisos privadas, com leitura autorizada preservada (ZDF-02) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261003000200` | escrita do cliente só referencia fotos próprias deste projeto no Storage (ZDF-05) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261003000300` | quotas de criação de avisos e de upload de fotos (ZDF-07) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261003000400` | correção das leituras privadas de fotos no Storage (ZDF-02) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261003000500` | quota de upload contabilizada pelo proprietário gravado pelo Storage (ZDF-07) | Staging: aplicada em transação administrativa, documentado acima; produção: sem migrations novas no registro de 03/10/2026, estado atual não verificado |
+| `20261207000100` | habilita RLS em `zeladf_private.push_status_event_claims` | Somente migration no repositório; aplicação em produção ou staging não comprovada neste documento |
+| `20261212000100` | quota móvel de alterações de voto compartilhada entre PostgREST e FastAPI | Ensaio em staging com rollback e concorrência documentados em `STATUS.md`, com produção não alterada nesse registro; aplicação permanente não comprovada |
+| `20261212000200` | contadores compartilhados de rate limit da API, sem login provisionado pela migration | Ensaio em staging documentado em `STATUS.md`, com produção preservada nesse registro e flag desligada; aplicação permanente não comprovada |
+| `20261212000300` | barreira privada de publicação de foto atestada pelo servidor, desativada por padrão (ZDF-06) | Contrato SQL em staging com rollback documentado em `STATUS.md`; aplicação permanente em produção ou staging não comprovada |
+| `20261212000400` | RPC de contagem dos bloqueios de comunidade do próprio chamador, sem expor IDs bloqueados | Somente migration no repositório; aplicação em produção ou staging não comprovada neste documento |
+| `20261212000500` | menor privilégio: grants por coluna no histórico de status e quota/revogação em tokens push | Somente migration no repositório, com auditoria do baseline remoto exigida no próprio arquivo; aplicação em produção ou staging não comprovada |
 
 `supabase-schema.sql` e `supabase-auth-migration.sql` continuam como referências históricas. Não execute esses arquivos em ambientes novos e não os edite silenciosamente; o fluxo novo usa somente `supabase/migrations/`.
 
