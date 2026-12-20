@@ -55,6 +55,42 @@ function sameSecret(actual: string | undefined, expected: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right)
 }
 
+// Autenticação uniforme: segredo ausente e segredo incorreto produzem a
+// mesma resposta, sem revelar se o push está configurado. Deve rodar antes
+// de construir clientes ou interpretar a service account.
+function isAuthorized(
+  req: VercelRequest,
+  expectedSecret: string | undefined,
+): boolean {
+  if (!expectedSecret) {
+    logger.error("push.webhook_secret_missing", {
+      operation: "authenticate",
+    })
+    return false
+  }
+  return sameSecret(requestSecret(req), expectedSecret)
+}
+
+// Mesma validação de backend/server.py: a URL que recebe a chave
+// service_role precisa ser HTTPS, ter host e não carregar credenciais,
+// query ou fragmento.
+function isValidSupabaseUrl(value: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    return false
+  }
+  return (
+    parsed.protocol === "https:" &&
+    Boolean(parsed.hostname) &&
+    !parsed.username &&
+    !parsed.password &&
+    !parsed.search &&
+    !parsed.hash
+  )
+}
+
 export function invalidTokensFromResponses(
   tokens: string[],
   responses: MessagingResponse[],
@@ -77,14 +113,7 @@ export function createSendPushHandler(dependencies: SendPushDependencies) {
       return res.status(405).json({ error: "Method not allowed" })
     }
 
-    if (!dependencies.expectedSecret) {
-      logger.error("push.webhook_secret_missing", {
-        operation: "authenticate",
-      })
-      return res.status(503).json({ error: "Push service unavailable" })
-    }
-
-    if (!sameSecret(requestSecret(req), dependencies.expectedSecret)) {
+    if (!isAuthorized(req, dependencies.expectedSecret)) {
       return res.status(401).json({ error: "Unauthorized" })
     }
 
@@ -159,18 +188,26 @@ export function createSendPushHandler(dependencies: SendPushDependencies) {
   }
 }
 
-function createProductionDependencies(): SendPushDependencies {
+// Só é chamada depois da autenticação: construir o cliente com a chave
+// service_role e interpretar a service account não pode preceder a
+// verificação do segredo nem vazar o estado da configuração.
+function createProductionDependencies(
+  expectedSecret: string,
+): SendPushDependencies {
   if (process.env.PUSH_ENABLED !== "true") {
     throw new Error("Push service is disabled")
   }
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL
+  const supabaseUrl = process.env.VITE_SUPABASE_URL?.trim()
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT
-  const expectedSecret = process.env.PUSH_SECRET
 
-  if (!supabaseUrl || !supabaseServiceKey || !serviceAccountJson || !expectedSecret) {
+  if (!supabaseUrl || !supabaseServiceKey || !serviceAccountJson) {
     throw new Error("Push service configuration is incomplete")
+  }
+
+  if (!isValidSupabaseUrl(supabaseUrl)) {
+    throw new Error("Push service configuration is invalid")
   }
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey)
@@ -245,8 +282,22 @@ function createProductionDependencies(): SendPushDependencies {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" })
+  }
+
+  // Autentica antes de construir dependências: quem não tem o segredo
+  // recebe sempre o mesmo 401, esteja o push configurado ou não. O 503 de
+  // configuração só aparece para quem já se autenticou.
+  const expectedSecret = process.env.PUSH_SECRET
+  if (!expectedSecret || !isAuthorized(req, expectedSecret)) {
+    return res.status(401).json({ error: "Unauthorized" })
+  }
+
   try {
-    return await createSendPushHandler(createProductionDependencies())(req, res)
+    return await createSendPushHandler(
+      createProductionDependencies(expectedSecret),
+    )(req, res)
   } catch (error) {
     logger.error("push.configuration_failed", {
       error,

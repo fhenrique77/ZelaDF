@@ -87,17 +87,14 @@ describe("send-push webhook", () => {
     })
   })
 
-  it("falha fechado quando o segredo não está configurado", async () => {
+  it("falha fechado e uniforme quando o segredo não está configurado", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
-    const state = await execute(
-      createDependencies({ expectedSecret: undefined }),
-      {},
-    )
+    const dependencies = createDependencies({ expectedSecret: undefined })
+    const state = await execute(dependencies, {})
 
-    expect(state).toEqual({
-      status: 503,
-      body: { error: "Push service unavailable" },
-    })
+    // Mesmo 401 de um segredo incorreto: não revela se há configuração.
+    expect(state).toEqual({ status: 401, body: { error: "Unauthorized" } })
+    expect(dependencies.claimEvent).not.toHaveBeenCalled()
   })
 
   it("rejeita segredo incorreto", async () => {
