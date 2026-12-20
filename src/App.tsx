@@ -257,10 +257,23 @@ export default function App() {
     }
   }, [overlayOpen, selectedId])
 
-  // Ao encerrar a sessão, o filtro é desligado de vez para não ressuscitar
-  // no próximo login.
+  // Ao encerrar a sessão, todos os filtros são desligados de vez para não
+  // ressuscitar no próximo login: "Meus avisos" já fazia isso, mas status
+  // e tipo persistiam (auditoria de 20/12 viu ABERTO ativo após sair e
+  // entrar de novo). Só a transição com sessão -> sem sessão reseta:
+  // visitante que nunca entrou mantém os filtros que escolheu, inclusive
+  // ao fazer login.
+  const previousUserIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!authLoading && !user) setShowMyReports(false)
+    if (authLoading) return
+    const previousUserId = previousUserIdRef.current
+    const currentUserId = user?.id ?? null
+    previousUserIdRef.current = currentUserId
+    if (previousUserId && !currentUserId) {
+      setShowMyReports(false)
+      setStatusFilter("todos")
+      setActiveCats(new Set())
+    }
   }, [authLoading, user])
 
   useEffect(() => {

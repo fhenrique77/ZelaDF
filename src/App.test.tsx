@@ -465,6 +465,54 @@ describe("perfil e meus avisos", () => {
     )
   })
 
+  it("encerra filtros de status e tipo ao sair, sem ressuscitar no próximo login", async () => {
+    serverReports = []
+    await render()
+    const sidebar = container.querySelector("aside")!
+    await click(button("Aberto", sidebar))
+    await click(button("Buraco na via", sidebar))
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "aberto", categories: ["buraco"] }),
+    )
+    expect(sidebar.textContent).toContain("esses filtros")
+
+    mocks.auth.user = null
+    await render()
+
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, categories: [] }),
+    )
+    expect(sidebar.textContent).not.toContain("esses filtros")
+    expect(sidebar.textContent).toContain(
+      "Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área.",
+    )
+    expect(button("todos", sidebar).className).toContain("bg-ink")
+
+    // O próximo login começa sem filtros, como o "Meus avisos".
+    mocks.auth.user = { id: "test-user" }
+    await render()
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, categories: [] }),
+    )
+    expect(button("todos", sidebar).className).toContain("bg-ink")
+  })
+
+  it("visitante que nunca entrou mantém os filtros escolhidos", async () => {
+    mocks.auth.user = null
+    serverReports = []
+    await render()
+    const sidebar = container.querySelector("aside")!
+    await click(button("Aberto", sidebar))
+    await click(button("Buraco na via", sidebar))
+
+    await render()
+
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "aberto", categories: ["buraco"] }),
+    )
+    expect(button("Aberto", sidebar).className).toContain("bg-ink")
+  })
+
   it("usa o mesmo texto de feed vazio sem filtro na barra lateral e no painel compacto", async () => {
     serverReports = []
     await render()
