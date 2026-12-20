@@ -464,6 +464,24 @@ describe("perfil e meus avisos", () => {
       "false",
     )
   })
+
+  it("usa o mesmo texto de feed vazio sem filtro na barra lateral e no painel compacto", async () => {
+    serverReports = []
+    await render()
+    const emptyCopy =
+      "Nenhum aviso nesta área ainda. Seja o primeiro a reportar um problema nesta área."
+    const sidebar = container.querySelector("aside")!
+    expect(sidebar.textContent).toContain(emptyCopy)
+
+    await click(button("▤ Avisos"))
+    const lists = container.querySelectorAll("ul")
+    const compactPanel = lists[lists.length - 1]
+    expect(compactPanel.textContent).toContain(emptyCopy)
+    // Uma ocorrência por superfície, sem variantes divergentes do mesmo estado.
+    expect(container.textContent?.split(emptyCopy)).toHaveLength(3)
+    expect(container.textContent).not.toContain("Ainda não há avisos")
+    expect(container.textContent).not.toContain("no seu bairro")
+  })
 })
 
 describe("troca de aviso e edição", () => {
