@@ -187,6 +187,9 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [showAuth, setShowAuth] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+  // Confirmação antes de encerrar a sessão: um clique acidental em
+  // "Sair" (cabeçalho ou perfil) não pode deslogar sem aviso.
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [showMyReports, setShowMyReports] = useState(false)
   // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
@@ -224,7 +227,8 @@ export default function App() {
   // X — efeito colateral do diálogo modal/navegador sobre o Leaflet.
   // Registramos a última vista fora de overlay e a restauramos ao fechar,
   // como o cancelamento do novo aviso já preserva o ponto escolhido.
-  const overlayOpen = showAuth || showProfile || deletionOpen
+  const overlayOpen =
+    showAuth || showProfile || deletionOpen || showSignOutConfirm
   const overlayOpenRef = useRef(false)
   const lastMapViewRef = useRef<MapView | null>(null)
   const selectedAtOverlayOpenRef = useRef<string | null>(null)
@@ -257,22 +261,22 @@ export default function App() {
     }
   }, [overlayOpen, selectedId])
 
-  // Ao encerrar a sessão, todos os filtros são desligados de vez para não
-  // ressuscitar no próximo login: "Meus avisos" já fazia isso, mas status
-  // e tipo persistiam (auditoria de 20/12 viu ABERTO ativo após sair e
-  // entrar de novo). Só a transição com sessão -> sem sessão reseta:
-  // visitante que nunca entrou mantém os filtros que escolheu, inclusive
-  // ao fazer login.
+  // Ao encerrar a sessão, limpa filtros e qualquer confirmação de saída.
+  // Só a transição autenticado -> visitante limpa status e tipo, mantendo
+  // as escolhas de visitantes que nunca entraram.
   const previousUserIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (authLoading) return
     const previousUserId = previousUserIdRef.current
     const currentUserId = user?.id ?? null
     previousUserIdRef.current = currentUserId
-    if (previousUserId && !currentUserId) {
+    if (!currentUserId) {
       setShowMyReports(false)
-      setStatusFilter("todos")
-      setActiveCats(new Set())
+      setShowSignOutConfirm(false)
+      if (previousUserId) {
+        setStatusFilter("todos")
+        setActiveCats(new Set())
+      }
     }
   }, [authLoading, user])
 
@@ -803,7 +807,11 @@ export default function App() {
             onOpenChange={setDeletionOpen}
           />
           {user ? (
-            <UserBadge name={userName} onOpenProfile={() => setShowProfile(true)} />
+            <UserBadge
+              name={userName}
+              onOpenProfile={() => setShowProfile(true)}
+              onSignOut={() => setShowSignOutConfirm(true)}
+            />
           ) : (
             <button
               onClick={() => setShowAuth(true)}
@@ -1246,10 +1254,24 @@ export default function App() {
           onBlocksChanged={() => setReloadRevision((v) => v + 1)}
           onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
-            void signOut()
+            // Fecha o perfil e pede confirmação; cancelar mantém a
+            // sessão e a vista do mapa, sem deslogar.
             setShowProfile(false)
+            setShowSignOutConfirm(true)
           }}
           onClose={() => setShowProfile(false)}
+        />
+      )}
+
+      {/* Confirmação de saída: cobre o "Sair" do cabeçalho e o do perfil */}
+      {showSignOutConfirm && user && (
+        <SignOutConfirmDialog
+          onCancel={() => setShowSignOutConfirm(false)}
+          onConfirm={() => {
+            setShowSignOutConfirm(false)
+            setShowProfile(false)
+            void signOut()
+          }}
         />
       )}
 
@@ -1299,11 +1321,12 @@ function Stat({
 function UserBadge({
   name,
   onOpenProfile,
+  onSignOut,
 }: {
   name: string
   onOpenProfile: () => void
+  onSignOut: () => void
 }) {
-  const { signOut } = useAuth()
   const initial = name.charAt(0).toUpperCase()
 
   return (
@@ -1329,11 +1352,90 @@ function UserBadge({
           no selo do perfil. */}
       <button
         type="button"
-        onClick={signOut}
+        onClick={onSignOut}
         className="whitespace-nowrap border border-line px-3 py-2 font-display text-sm font-semibold text-ink transition-colors hover:border-terracota hover:text-terracota"
       >
         Sair
       </button>
+    </div>
+  )
+}
+
+function SignOutConfirmDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  // O foco começa em "Cancelar": Enter/Espaço acidental não desloga.
+  useEffect(() => {
+    cancelRef.current?.focus()
+  }, [])
+
+  // Escape cancela, como o clique no fundo e como nos demais diálogos.
+  // Fase de captura para nenhum elemento intermediário reter o evento.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        onCancel()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown, true)
+    return () => window.removeEventListener("keydown", handleKeyDown, true)
+  }, [onCancel])
+
+  return (
+    <div
+      className="fixed inset-0 z-[1100] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
+      onClick={onCancel}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="sign-out-confirm-title"
+        aria-describedby="sign-out-confirm-description"
+        className="animate-drop max-h-full w-full max-w-sm overflow-y-auto border border-line bg-paper shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="space-y-4 p-5">
+          <div>
+            <h2
+              id="sign-out-confirm-title"
+              className="font-display text-lg font-bold"
+            >
+              Sair da conta?
+            </h2>
+            <p
+              id="sign-out-confirm-description"
+              className="mt-1.5 text-sm leading-relaxed text-ash"
+            >
+              Você precisará entrar novamente para publicar e confirmar
+              avisos.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              ref={cancelRef}
+              type="button"
+              onClick={onCancel}
+              className="flex-1 border border-line px-3 py-2.5 font-display text-sm font-semibold text-ink transition-colors hover:border-cerrado hover:text-cerrado"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              className="flex-1 border border-terracota bg-terracota px-3 py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:border-cerrado hover:bg-cerrado"
+            >
+              Sair da conta
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

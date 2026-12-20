@@ -12,6 +12,7 @@ import type {
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: "test-user" } as { id: string } | null, loading: false },
+  signOut: vi.fn(),
   fetchReports: vi.fn(),
   fetchMyVotes: vi.fn(),
   createReport: vi.fn(),
@@ -88,7 +89,7 @@ vi.mock("leaflet", () => ({
   default: { divIcon: vi.fn(), marker: mocks.leafletMarker },
 }))
 vi.mock("./auth/AuthProvider", () => ({
-  useAuth: () => ({ ...mocks.auth, signOut: vi.fn() }),
+  useAuth: () => ({ ...mocks.auth, signOut: mocks.signOut }),
   displayName: () => "Conta de teste",
 }))
 vi.mock("./auth/AuthModal", () => ({ AuthModal: () => null }))
@@ -200,6 +201,10 @@ function profilePanelButton(text: string): HTMLButtonElement {
   )
   if (!result) throw new Error(`Botão não encontrado no perfil: ${text}`)
   return result
+}
+
+function signOutConfirmDialog(): Element | null {
+  return container.querySelector('[role="alertdialog"]')
 }
 
 async function selectReport(report: Report, mobile = false) {
@@ -393,6 +398,86 @@ describe("perfil e meus avisos", () => {
     expect(signOutButton.className).not.toContain("text-xs")
   })
 
+  it("o Sair do cabeçalho pede confirmação e cancelar mantém a sessão", async () => {
+    await render()
+    const header = container.querySelector("header")!
+    await click(button("Sair", header))
+
+    // Um clique acidental não desloga: só abre a confirmação.
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    const dialog = signOutConfirmDialog()
+    expect(dialog).toBeTruthy()
+    expect(dialog!.textContent).toContain("Sair da conta?")
+    // O foco começa em Cancelar, para Enter acidental não deslogar.
+    expect(document.activeElement?.textContent?.trim()).toBe("Cancelar")
+
+    await click(button("Cancelar", dialog!))
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    // Sessão mantida: o cabeçalho continua no estado autenticado.
+    expect(button("Sair", header)).toBeTruthy()
+  })
+
+  it("Escape e clique no fundo cancelam a confirmação de saída", async () => {
+    await render()
+    const header = container.querySelector("header")!
+
+    await click(button("Sair", header))
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      )
+    })
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+
+    await click(button("Sair", header))
+    const backdrop = signOutConfirmDialog()!.parentElement!
+    await click(backdrop)
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(button("Sair", header)).toBeTruthy()
+  })
+
+  it("confirmar a saída pelo cabeçalho encerra a sessão uma vez", async () => {
+    await render()
+    const header = container.querySelector("header")!
+    await click(button("Sair", header))
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+
+    expect(mocks.signOut).toHaveBeenCalledOnce()
+    expect(signOutConfirmDialog()).toBeNull()
+  })
+
+  it("o Sair do perfil pede a mesma confirmação antes de deslogar", async () => {
+    await render()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    await click(profilePanelButton("Sair"))
+
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(signOutConfirmDialog()).toBeTruthy()
+
+    await click(button("Cancelar", signOutConfirmDialog()!))
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    // Sessão mantida após cancelar pelo perfil.
+    expect(button("Sair", container.querySelector("header")!)).toBeTruthy()
+
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    await click(profilePanelButton("Sair"))
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+    expect(mocks.signOut).toHaveBeenCalledOnce()
+    expect(signOutConfirmDialog()).toBeNull()
+  })
+
   it("o botão Meus avisos do perfil ativa o filtro e fecha o painel", async () => {
     await render()
     await click(
@@ -511,6 +596,27 @@ describe("perfil e meus avisos", () => {
       expect.objectContaining({ status: "aberto", categories: ["buraco"] }),
     )
     expect(button("Aberto", sidebar).className).toContain("bg-ink")
+  })
+
+  it("fecha a confirmação e limpa filtros se a sessão expirar", async () => {
+    await render()
+    const sidebar = container.querySelector("aside")!
+    await click(button("Aberto", sidebar))
+    await click(button("Buraco na via", sidebar))
+    await click(button("Sair", container.querySelector("header")!))
+    expect(signOutConfirmDialog()).toBeTruthy()
+
+    mocks.auth.user = null
+    await render()
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: undefined, categories: [] }),
+    )
+
+    mocks.auth.user = { id: "test-user" }
+    await render()
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
   })
 
   it("usa o mesmo texto de feed vazio sem filtro na barra lateral e no painel compacto", async () => {
@@ -1167,6 +1273,21 @@ describe("vista do mapa ao fechar overlays", () => {
       )!,
     )
 
+    expect(mocks.map.setView).toHaveBeenCalledTimes(1)
+    expect(mocks.map.setView).toHaveBeenCalledWith(
+      [-15.7939, -47.8828],
+      15,
+      { animate: false },
+    )
+  })
+
+  it("cancelar a confirmação de saída restaura a vista do mapa", async () => {
+    await zoomToPoint()
+    await click(button("Sair", container.querySelector("header")!))
+    simulateViewReset()
+    await click(button("Cancelar", signOutConfirmDialog()!))
+
+    expect(mocks.signOut).not.toHaveBeenCalled()
     expect(mocks.map.setView).toHaveBeenCalledTimes(1)
     expect(mocks.map.setView).toHaveBeenCalledWith(
       [-15.7939, -47.8828],

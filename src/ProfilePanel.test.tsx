@@ -283,6 +283,49 @@ describe("ProfilePanel", () => {
     )
   })
 
+  it("mostra contador de caracteres e avisa ao atingir o limite do nome", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
+    )
+    const counter = () =>
+      container.querySelector("#profile-name-counter")?.textContent
+    expect(counter()).toContain("14/80 caracteres")
+    expect(nameInput().getAttribute("aria-describedby")).toContain(
+      "profile-name-counter",
+    )
+    expect(container.textContent).not.toContain("Limite de 80 caracteres")
+    // O texto de ajuda continua visível junto ao contador.
+    expect(container.textContent).toContain("com no máximo 80 caracteres")
+
+    await setInputValue(nameInput(), "a".repeat(79))
+    expect(counter()).toContain("79/80 caracteres")
+    expect(container.textContent).not.toContain("Limite de 80 caracteres")
+
+    // Ao atingir o teto (ex.: colar texto longo cortado pelo maxLength),
+    // o corte deixa de ser silencioso: contador e aviso aparecem.
+    await setInputValue(nameInput(), "a".repeat(80))
+    expect(counter()).toContain("80/80 caracteres")
+    expect(container.textContent).toContain("Limite de 80 caracteres atingido")
+
+    await setInputValue(nameInput(), "Ana Souza")
+    expect(counter()).toContain("9/80 caracteres")
+    expect(container.textContent).not.toContain("Limite de 80 caracteres")
+  })
+
+  it("contador mostra nome armazenado acima do teto antes de salvar", async () => {
+    await renderPanel(
+      panelUser({ user_metadata: { full_name: "a".repeat(81) } }),
+    )
+
+    expect(
+      container.querySelector("#profile-name-counter")?.textContent,
+    ).toContain("81/80 caracteres")
+    expect(container.textContent).toContain(
+      "O nome pode ter no máximo 80 caracteres.",
+    )
+    expect(callbacks.onUpdateDisplayName).not.toHaveBeenCalled()
+  })
+
   it("confirma visivelmente ao salvar o nome e ao removê-lo", async () => {
     await renderPanel(
       panelUser({ user_metadata: { full_name: "Maria da Silva" } }),
