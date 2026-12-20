@@ -261,14 +261,22 @@ export default function App() {
     }
   }, [overlayOpen, selectedId])
 
-  // Ao encerrar a sessão, o filtro é desligado de vez para não ressuscitar
-  // no próximo login.
+  // Ao encerrar a sessão, limpa filtros e qualquer confirmação de saída.
+  // Só a transição autenticado -> visitante limpa status e tipo, mantendo
+  // as escolhas de visitantes que nunca entraram.
+  const previousUserIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (authLoading) return
+    const previousUserId = previousUserIdRef.current
+    const currentUserId = user?.id ?? null
+    previousUserIdRef.current = currentUserId
+    if (!currentUserId) {
       setShowMyReports(false)
-      // Sessão encerrada por outro caminho não deixa a confirmação
-      // pendurada para ressuscitar no próximo login.
       setShowSignOutConfirm(false)
+      if (previousUserId) {
+        setStatusFilter("todos")
+        setActiveCats(new Set())
+      }
     }
   }, [authLoading, user])
 
