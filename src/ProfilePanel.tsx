@@ -72,6 +72,9 @@ export function ProfilePanel({
     return () => window.removeEventListener("keydown", handleKeyDown, true)
   }, [onClose])
   const nameUnchanged = name.trim() === storedName.trim()
+  // O maxLength corta digitar/colar além do teto em silêncio; o contador
+  // e o aviso de limite tornam esse corte visível antes de salvar.
+  const nameAtLimit = name.length >= PROFILE_NAME_MAX_LENGTH
   // Somente os avisos da própria conta, limitados à área do mapa carregada
   // (até 200 avisos); sem nova busca — usa os reports já carregados no App.
   const myReports = reports?.filter((report) => report.isOwner)
@@ -144,15 +147,26 @@ export function ProfilePanel({
           </div>
 
           <div>
-            <label
-              htmlFor="profile-name"
-              className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ash"
-            >
-              Nome
-            </label>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3">
+              <label
+                htmlFor="profile-name"
+                className="block font-mono text-[10px] uppercase tracking-[0.16em] text-ash"
+              >
+                Nome
+              </label>
+              <span
+                id="profile-name-counter"
+                className={`shrink-0 font-mono text-[10px] tracking-wider ${
+                  nameAtLimit ? "font-semibold text-terracota" : "text-ash"
+                }`}
+              >
+                {name.length}/{PROFILE_NAME_MAX_LENGTH} caracteres
+              </span>
+            </div>
             <input
               id="profile-name"
               aria-label="Nome"
+              aria-describedby="profile-name-help profile-name-counter"
               value={name}
               maxLength={PROFILE_NAME_MAX_LENGTH}
               onChange={(e) => {
@@ -161,9 +175,24 @@ export function ProfilePanel({
                 setNameError(null)
               }}
               disabled={savingName}
-              className="w-full border border-line bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50"
+              className={`w-full border bg-paper px-3 py-2.5 text-sm text-ink disabled:opacity-50 ${
+                nameAtLimit ? "border-terracota" : "border-line"
+              }`}
             />
-            <p className="mt-1.5 text-xs leading-relaxed text-ash">
+            {nameAtLimit && (
+              <p
+                aria-live="polite"
+                className="mt-1.5 text-xs font-semibold leading-relaxed text-terracota"
+              >
+                {name.length > PROFILE_NAME_MAX_LENGTH
+                  ? PROFILE_NAME_TOO_LONG_MESSAGE
+                  : `Limite de ${PROFILE_NAME_MAX_LENGTH} caracteres atingido — o nome não aceita mais caracteres.`}
+              </p>
+            )}
+            <p
+              id="profile-name-help"
+              className="mt-1.5 text-xs leading-relaxed text-ash"
+            >
               Seu nome é privado e só aparece para você, com no máximo{" "}
               {PROFILE_NAME_MAX_LENGTH} caracteres. Os avisos continuam
               assinados como “Cidadão”.
