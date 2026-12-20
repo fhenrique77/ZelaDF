@@ -218,6 +218,31 @@ describe("authService", () => {
     })
   })
 
+  it("recusa nome acima de 80 caracteres sem chamar o Supabase", async () => {
+    const gateway = createGateway()
+    const auth = createAuthService(gateway as never)
+    const tooLong = "a".repeat(81)
+
+    await expect(auth.updateDisplayName(tooLong)).resolves.toEqual({
+      error: "O nome pode ter no máximo 80 caracteres.",
+    })
+    expect(gateway.updateUser).not.toHaveBeenCalled()
+
+    await expect(
+      auth.signUpWithPhone("+5561999999999", "password", tooLong),
+    ).resolves.toEqual({
+      error: "O nome pode ter no máximo 80 caracteres.",
+    })
+    expect(gateway.signUp).not.toHaveBeenCalled()
+
+    await expect(
+      auth.updateDisplayName("a".repeat(80)),
+    ).resolves.toEqual({ error: null })
+    expect(gateway.updateUser).toHaveBeenCalledWith({
+      data: { full_name: "a".repeat(80) },
+    })
+  })
+
   it("retorna erro previsível ao atualizar o nome sem Supabase configurado", async () => {
     const auth = createAuthService(null)
 

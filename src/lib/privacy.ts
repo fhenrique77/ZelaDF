@@ -3,6 +3,15 @@ import type { User } from "@supabase/supabase-js"
 export const PRIVACY_POLICY_URL = "./privacy.html"
 export const PUBLIC_AUTHOR_NAME = "Cidadão"
 
+/**
+ * Teto do nome privado da conta (user_metadata.full_name), aplicado só no
+ * cliente: não há constraint equivalente no banco, então isto limita o
+ * cliente oficial, não é uma barreira de segurança. O nome nunca é
+ * autoria pública — os avisos continuam assinados como "Cidadão".
+ */
+export const PROFILE_NAME_MAX_LENGTH = 80
+export const PROFILE_NAME_TOO_LONG_MESSAGE = `O nome pode ter no máximo ${PROFILE_NAME_MAX_LENGTH} caracteres.`
+
 function metadataText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null
 }
