@@ -58,13 +58,41 @@ class ApiFailure(Exception):
         self.retry_after = None
 
 
+# Security flags accept exactly "true"/"false" (unset means "false").
+# Anything else is an operator typo: treating it as "false" would silently
+# run without the protection the operator meant to enable (e.g. photo
+# association falling back to the legacy path without attestation), so
+# startup refuses it and request paths fail closed with 503 instead.
+BOOLEAN_FLAGS = ("API_PHOTO_SANITIZE_ENABLED", "API_RATE_LIMIT_ENABLED")
+
+
+def validate_flags():
+    """Refuse to start on an unknown flag value; never echo the value."""
+    for name in BOOLEAN_FLAGS:
+        if os.getenv(name, "false") not in ("true", "false"):
+            raise RuntimeError(
+                f"{name} must be exactly 'true' or 'false' (or unset); "
+                "refusing to start with an unknown value"
+            )
+
+
+def flag_enabled(name: str) -> bool:
+    value = os.getenv(name, "false")
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    log.error("api_flag_invalid name=%s", name)
+    raise ApiFailure(503, "dependency_unavailable", "Serviço indisponível.")
+
+
+validate_flags()
+
+
 async def enforce_rate_limit(request: Request, account: str | None = None):
-    mode = os.getenv("API_RATE_LIMIT_ENABLED", "false")
-    if mode == "false":
+    if not flag_enabled("API_RATE_LIMIT_ENABLED"):
         return
     try:
-        if mode != "true":
-            raise rate_limit.LimitUnavailable()
         scope = "ip" if account is None else ("account_read" if request.method in ("GET", "HEAD") else "account_write")
         subject = rate_limit.client_subject(request) if account is None else account
         retry = await rate_limit.consume(scope, subject)
@@ -91,6 +119,8 @@ def settings():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Re-check at startup in case the environment changed after import.
+    validate_flags()
     async with httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as client:
         app.state.http = client
         app.state.ready_lock = asyncio.Lock()
@@ -518,7 +548,9 @@ async def ensure_owned_photo(request: Request, token: str, path: str, current_re
     if folder != actor or separator != "/" or not PHOTO_NAME.fullmatch(filename):
         raise ApiFailure(422, "invalid_photo", "Foto inválida.")
     extension = filename.rsplit(".", 1)[1]
-    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") == "true":
+    # flag_enabled raises 503 on an unknown value: never fall through to
+    # the legacy association path below on a mistyped flag.
+    if flag_enabled("API_PHOTO_SANITIZE_ENABLED"):
         try:
             if not await photo_sanitizer.has_attestation(path, actor):
                 raise ApiFailure(422, "invalid_photo", "Foto precisa ser validada.")
@@ -682,11 +714,11 @@ async def owned_report(request: Request, token: str, report_id: str):
 @app.post("/api/v1/photos/{file_id}")
 async def upload_sanitized_photo(file_id: str, request: Request,
                                  token: str = Depends(required_identity)):
-    if os.getenv("API_PHOTO_SANITIZE_ENABLED", "false") != "true":
+    if not flag_enabled("API_PHOTO_SANITIZE_ENABLED"):
         raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
     # Sanitizing decodes attacker-controlled images; never run it without
     # the distributed rate limiter in front (fail closed on misconfiguration).
-    if os.getenv("API_RATE_LIMIT_ENABLED", "false") != "true":
+    if not flag_enabled("API_RATE_LIMIT_ENABLED"):
         raise ApiFailure(503, "dependency_unavailable", "Envio seguro de fotos indisponível.")
     if request.url.query:
         raise ApiFailure(400, "invalid_query", "Consulta inválida.")

@@ -106,3 +106,118 @@ def test_ready_coalesces_concurrent_checks(monkeypatch):
         assert await asyncio.gather(*(server.ready(request) for _ in range(8))) == [{"ok": True}] * 8
     asyncio.run(run())
     assert calls == 1
+
+
+def _import_server(env_overrides):
+    env = os.environ.copy()
+    for name in ("API_PHOTO_SANITIZE_ENABLED", "API_RATE_LIMIT_ENABLED"):
+        env.pop(name, None)
+    env.update(env_overrides)
+    return subprocess.run(
+        [sys.executable, "-c", "import server"],
+        cwd=Path(__file__).resolve().parents[1], env=env,
+        capture_output=True, text=True, timeout=30,
+    )
+
+
+def test_unknown_flag_values_prevent_startup():
+    # A typo must not silently disable a protection the operator meant to
+    # enable: importing the app (startup) refuses unknown values.
+    cases = [
+        ("API_PHOTO_SANITIZE_ENABLED", "True"),
+        ("API_PHOTO_SANITIZE_ENABLED", "1"),
+        ("API_PHOTO_SANITIZE_ENABLED", ""),
+        ("API_RATE_LIMIT_ENABLED", "True"),
+        ("API_RATE_LIMIT_ENABLED", "yes"),
+        ("API_RATE_LIMIT_ENABLED", " true"),
+    ]
+    for name, value in cases:
+        result = _import_server({name: value})
+        assert result.returncode != 0, (name, value, result.stdout, result.stderr)
+        assert name in result.stderr
+    # Unset, "false" and "true" keep their previous meaning.
+    assert _import_server({}).returncode == 0
+    assert _import_server({
+        "API_PHOTO_SANITIZE_ENABLED": "false",
+        "API_RATE_LIMIT_ENABLED": "false",
+    }).returncode == 0
+    assert _import_server({
+        "API_PHOTO_SANITIZE_ENABLED": "true",
+        "API_RATE_LIMIT_ENABLED": "true",
+    }).returncode == 0
+
+
+def test_flag_enabled_fails_closed_on_unknown_value(monkeypatch):
+    import pytest
+    import server
+
+    for name in server.BOOLEAN_FLAGS:
+        monkeypatch.delenv(name, raising=False)
+        assert server.flag_enabled(name) is False
+        monkeypatch.setenv(name, "false")
+        assert server.flag_enabled(name) is False
+        monkeypatch.setenv(name, "true")
+        assert server.flag_enabled(name) is True
+        monkeypatch.setenv(name, "enabled")
+        with pytest.raises(server.ApiFailure) as excinfo:
+            server.flag_enabled(name)
+        assert excinfo.value.status == 503
+        with pytest.raises(RuntimeError, match=name):
+            server.validate_flags()
+        monkeypatch.delenv(name, raising=False)
+    server.validate_flags()
+
+
+def test_invalid_photo_flag_does_not_fall_back_to_legacy_association(monkeypatch):
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+
+    import pytest
+    import server
+
+    actor = str(uuid.uuid4())
+    calls = []
+
+    class Http:
+        async def get(self, *args, **kwargs):
+            calls.append(args)
+            raise AssertionError("legacy photo lookup must not run")
+
+    monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "True")
+    monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLIC_KEY", "public-test-key")
+    request = SimpleNamespace(
+        state=SimpleNamespace(user_id=actor),
+        app=SimpleNamespace(state=SimpleNamespace(http=Http())),
+    )
+    with pytest.raises(server.ApiFailure) as excinfo:
+        asyncio.run(server.ensure_owned_photo(
+            request, "token", f"{actor}/{uuid.uuid4()}.jpg"))
+    assert excinfo.value.status == 503
+    assert calls == []
+
+
+def test_invalid_flag_rejected_at_lifespan_startup(monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("API_RATE_LIMIT_ENABLED", "on")
+    with pytest.raises(RuntimeError, match="API_RATE_LIMIT_ENABLED"):
+        with TestClient(app):
+            pass
+
+
+def test_invalid_photo_flag_rejected_by_request_boundary(monkeypatch):
+    import uuid
+
+    monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "enabled")
+    monkeypatch.delenv("API_RATE_LIMIT_ENABLED", raising=False)
+    # No context manager: lifespan startup validation is covered above;
+    # this exercises the boundary layer on its own.
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.post(
+        f"/api/v1/photos/{uuid.uuid4()}",
+        content=b"not-an-image",
+        headers={"Content-Type": "image/jpeg"},
+    )
+    assert response.status_code == 503
