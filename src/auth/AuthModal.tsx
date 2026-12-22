@@ -200,6 +200,14 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
 
   const clearError = () => setError(null)
 
+  // Editar celular ou senha após um erro limpa a mensagem: ela se refere
+  // ao valor anterior e não deve ficar visível até o próximo envio. O
+  // guarda evita re-render a cada tecla quando não há erro, preservando
+  // os campos não controlados (preenchimento automático) intactos.
+  const clearErrorOnEdit = () => {
+    if (error) setError(null)
+  }
+
   // ── Google ──
   const handleGoogle = async () => {
     if (loading) return
@@ -525,7 +533,10 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   autoComplete="tel"
                   inputMode="tel"
                   placeholder="(61) 99999-9999"
-                  onInput={(e) => applyPhoneMask(e.currentTarget)}
+                  onInput={(e) => {
+                    applyPhoneMask(e.currentTarget)
+                    clearErrorOnEdit()
+                  }}
                   onBlur={(e) => applyPhoneMask(e.currentTarget)}
                   className={inputCls}
                 />
@@ -563,6 +574,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                     phoneMode === "signup" ? "new-password" : "current-password"
                   }
                   placeholder="Sua senha"
+                  onInput={clearErrorOnEdit}
                   className={inputCls}
                 />
               </label>
