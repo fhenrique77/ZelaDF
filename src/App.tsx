@@ -195,6 +195,30 @@ export default function App() {
   // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
   // mensagem de estado vazio voltam a ser as gerais do visitante.
   const myReportsFilterActive = showMyReports && Boolean(user)
+  // Ao encerrar a sessão, limpa filtros e qualquer confirmação de saída.
+  // Só a transição autenticado -> visitante limpa status e tipo, mantendo
+  // as escolhas de visitantes que nunca entraram. O ajuste acontece
+  // durante a renderização (padrão do React para estado derivado de uma
+  // mudança de prop/contexto), e não num efeito: com efeito, o primeiro
+  // quadro pós-saída ainda mostrava os filtros antigos e disparava uma
+  // consulta com eles, substituída logo depois pela consulta já sem
+  // filtros — o "Atualizar avisos" girando e o filtro de tipo tingido
+  // no meio da transição. Ajustando aqui, a saída assenta num quadro só
+  // e recarrega o feed de visitante uma única vez; o indicador ocupado
+  // dessa recarga real continua visível enquanto ela dura.
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null)
+  if (!authLoading && sessionUserId !== (user?.id ?? null)) {
+    const previousUserId = sessionUserId
+    setSessionUserId(user?.id ?? null)
+    if (!user) {
+      setShowMyReports(false)
+      setShowSignOutConfirm(false)
+      if (previousUserId) {
+        setStatusFilter("todos")
+        setActiveCats(new Set())
+      }
+    }
+  }
   const [refreshing, setRefreshing] = useState(false)
   const [querying, setQuerying] = useState(false)
   // Confirmação transitória da atualização manual: sem ela, o clique só
@@ -260,25 +284,6 @@ export default function App() {
       map.setView([saved.lat, saved.lng], saved.zoom, { animate: false })
     }
   }, [overlayOpen, selectedId])
-
-  // Ao encerrar a sessão, limpa filtros e qualquer confirmação de saída.
-  // Só a transição autenticado -> visitante limpa status e tipo, mantendo
-  // as escolhas de visitantes que nunca entraram.
-  const previousUserIdRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (authLoading) return
-    const previousUserId = previousUserIdRef.current
-    const currentUserId = user?.id ?? null
-    previousUserIdRef.current = currentUserId
-    if (!currentUserId) {
-      setShowMyReports(false)
-      setShowSignOutConfirm(false)
-      if (previousUserId) {
-        setStatusFilter("todos")
-        setActiveCats(new Set())
-      }
-    }
-  }, [authLoading, user])
 
   useEffect(() => {
     if (!refreshConfirmed) return
