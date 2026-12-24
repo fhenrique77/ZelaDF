@@ -58,6 +58,16 @@ const headerCspWithoutFrameAncestors = headers["Content-Security-Policy"]
 
 assert.equal(metaCsp, headerCspWithoutFrameAncestors)
 
+// Turnstile in the Android WebView also needs connect-src for
+// challenges.cloudflare.com (Cloudflare mobile implementation docs), not
+// only script-src/frame-src; the live header already carried it while the
+// versioned policy did not. Parity above then pins it into the meta CSP too.
+assert.ok(
+  headers["Content-Security-Policy"].includes(
+    "connect-src 'self' https://challenges.cloudflare.com ",
+  ),
+)
+
 const contentTypes = {
   ".css": "text/css",
   ".html": "text/html; charset=utf-8",
