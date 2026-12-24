@@ -121,6 +121,7 @@ def test_guard_replays_accepted_split_body_and_rejects_ambiguous_headers():
 
 def test_photo_budget_requires_bearer_before_reading_body(monkeypatch):
     monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "true")
+    monkeypatch.setenv("API_RATE_LIMIT_ENABLED", "true")
     from request_boundary import RequestBoundary
 
     async def run(headers):
@@ -175,3 +176,73 @@ def test_body_read_chunk_cap_and_timeout(monkeypatch):
         await asyncio.sleep(1)
         return {"type": "http.request", "body": b"{}", "more_body": False}
     assert asyncio.run(run(slow)) == 400
+
+
+@pytest.mark.parametrize("photo_flag,rate_flag", [
+    ("true", "false"),   # sanitize sem rate limit: par mal configurado
+    ("true", None),      # rate limit ausente = "false"
+    ("true", "on"),      # valor desconhecido: fail-closed (#90)
+    ("false", "on"),
+    ("on", "true"),
+])
+def test_photo_upload_flag_pair_fails_closed_before_reading_body(
+        monkeypatch, photo_flag, rate_flag):
+    monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", photo_flag)
+    if rate_flag is None:
+        monkeypatch.delenv("API_RATE_LIMIT_ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("API_RATE_LIMIT_ENABLED", rate_flag)
+    from request_boundary import RequestBoundary
+
+    async def run():
+        consumed = 0
+        messages = []
+        async def receive():
+            nonlocal consumed
+            consumed += 1
+            return {"type": "http.request",
+                    "body": b"x" * (MAX_JSON_BODY + 1), "more_body": False}
+        async def send(message):
+            messages.append(message)
+        async def downstream(scope, receive, send):
+            raise AssertionError("misconfigured photo upload reached application")
+        guard = RequestBoundary(downstream, MAX_JSON_BODY)
+        await guard({"type": "http", "method": "POST",
+                     "path": "/api/v1/photos/" + str(uuid.uuid4()),
+                     "headers": [(b"content-type", b"image/jpeg"),
+                                 (b"authorization", b"Bearer token")],
+                     "state": {"request_id": "synthetic"}},
+                    receive, send)
+        return consumed, messages[0]["status"]
+
+    # Nem o corpo de 4 MiB é bufferizado sem quota: recusa antes da leitura.
+    assert asyncio.run(run()) == (0, 503)
+
+
+def test_photo_budget_above_json_limit_only_with_both_flags(monkeypatch):
+    monkeypatch.setenv("API_PHOTO_SANITIZE_ENABLED", "true")
+    monkeypatch.setenv("API_RATE_LIMIT_ENABLED", "true")
+    from request_boundary import RequestBoundary
+
+    async def run():
+        messages = []
+        body = b"x" * (MAX_JSON_BODY + 1)
+        async def receive():
+            return {"type": "http.request", "body": body, "more_body": False}
+        async def send(message):
+            messages.append(message)
+        async def downstream(scope, receive, send):
+            event = await receive()
+            assert event["body"] == body
+            await send({"type": "http.response.start", "status": 204,
+                        "headers": []})
+        guard = RequestBoundary(downstream, MAX_JSON_BODY)
+        await guard({"type": "http", "method": "POST",
+                     "path": "/api/v1/photos/" + str(uuid.uuid4()),
+                     "headers": [(b"content-type", b"image/jpeg"),
+                                 (b"authorization", b"Bearer token")],
+                     "state": {"request_id": "synthetic"}},
+                    receive, send)
+        return messages[0]["status"]
+
+    assert asyncio.run(run()) == 204

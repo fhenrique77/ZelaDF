@@ -20,7 +20,7 @@ afterEach(() => {
 
 it("consulta reivindicação e tokens no Supabase, envia no FCM e remove apenas token inválido", async () => {
   vi.stubEnv("PUSH_ENABLED", "true")
-  vi.stubEnv("PUSH_SECRET", "test-secret")
+  vi.stubEnv("PUSH_SECRET", "0123456789abcdef0123456789abcdef")
   vi.stubEnv("VITE_SUPABASE_URL", "https://test.supabase.co")
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
   vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "{}")
@@ -66,7 +66,7 @@ it("consulta reivindicação e tokens no Supabase, envia no FCM e remove apenas 
   await handler(
     {
       method: "POST",
-      headers: { authorization: "test-secret" },
+      headers: { authorization: "0123456789abcdef0123456789abcdef" },
       body: {
         type: "INSERT",
         table: "push_status_events",
@@ -105,7 +105,7 @@ it("consulta reivindicação e tokens no Supabase, envia no FCM e remove apenas 
 describe("autenticação antes da inicialização", () => {
   function stubProductionEnv() {
     vi.stubEnv("PUSH_ENABLED", "true")
-    vi.stubEnv("PUSH_SECRET", "test-secret")
+    vi.stubEnv("PUSH_SECRET", "0123456789abcdef0123456789abcdef")
     vi.stubEnv("VITE_SUPABASE_URL", "https://test.supabase.co")
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
     // Inválido de propósito: nada pode interpretá-lo antes de autenticar.
@@ -154,7 +154,7 @@ describe("autenticação antes da inicialização", () => {
     await handler(
       {
         method: "POST",
-        headers: { authorization: "test-secret" },
+        headers: { authorization: "0123456789abcdef0123456789abcdef" },
         body: {},
       } as VercelRequest,
       response as unknown as VercelResponse,
@@ -182,7 +182,7 @@ describe("autenticação antes da inicialização", () => {
       await handler(
         {
           method: "POST",
-          headers: { authorization: "test-secret" },
+          headers: { authorization: "0123456789abcdef0123456789abcdef" },
           body: {},
         } as VercelRequest,
         response as unknown as VercelResponse,
@@ -195,4 +195,48 @@ describe("autenticação antes da inicialização", () => {
       expectNothingInitialized()
     },
   )
+
+  it("recusa PUSH_SECRET com menos de 32 caracteres após autenticar, sem inicializar clientes", async () => {
+    stubProductionEnv()
+    vi.stubEnv("PUSH_SECRET", "short-secret")
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "{}")
+    const response = createResponse()
+
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "short-secret" },
+        body: {},
+      } as VercelRequest,
+      response as unknown as VercelResponse,
+    )
+
+    // 503 uniforme de configuração, igual ao de qualquer config inválida.
+    expect(response.status).toHaveBeenCalledWith(503)
+    expect(response.json).toHaveBeenCalledWith({
+      error: "Push service unavailable",
+    })
+    expectNothingInitialized()
+  })
+
+  it("mantém o 401 uniforme para segredo incorreto mesmo com PUSH_SECRET curto configurado", async () => {
+    stubProductionEnv()
+    vi.stubEnv("PUSH_SECRET", "short-secret")
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "{}")
+    const response = createResponse()
+
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "wrong-secret" },
+        body: {},
+      } as VercelRequest,
+      response as unknown as VercelResponse,
+    )
+
+    // Sem autenticação, nada revela que o segredo configurado é curto.
+    expect(response.status).toHaveBeenCalledWith(401)
+    expect(response.json).toHaveBeenCalledWith({ error: "Unauthorized" })
+    expectNothingInitialized()
+  })
 })

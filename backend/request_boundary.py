@@ -46,12 +46,21 @@ class RequestBoundary:
         headers = Headers(scope=scope)
         photo_upload = (scope["method"] == "POST" and re.fullmatch(r"/api/v1/photos/[0-9a-fA-F-]{36}", scope["path"]) is not None)
         photo_flag = os.getenv("API_PHOTO_SANITIZE_ENABLED", "false")
-        if photo_upload and photo_flag not in ("true", "false"):
+        rate_flag = os.getenv("API_RATE_LIMIT_ENABLED", "false")
+        if photo_upload and (photo_flag not in ("true", "false")
+                             or rate_flag not in ("true", "false")):
             # Unknown value (operator typo): fail closed, matching
             # server.validate_flags, instead of treating it as disabled.
             await reject(503, "dependency_unavailable", "Serviço indisponível.")
             return
-        sanitize = photo_upload and photo_flag == "true"
+        if photo_upload and photo_flag == "true" and rate_flag != "true":
+            # The endpoint requires both flags; refuse here, before the
+            # 4 MiB budget below buffers an unquota'd body that the
+            # endpoint would only reject with 503 after the read.
+            await reject(503, "dependency_unavailable", "Serviço indisponível.")
+            return
+        sanitize = (photo_upload and photo_flag == "true"
+                    and rate_flag == "true")
         if sanitize:
             # The 4 MiB buffering budget is only for authenticated uploads:
             # require one well-formed Bearer header before reading the body.
