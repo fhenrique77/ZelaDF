@@ -38,6 +38,7 @@ const expectedMigrations = [
   "20261212000300_photo_attestation.sql",
   "20261212000400_community_block_count.sql",
   "20261212000500_least_privilege_history_push.sql",
+  "20261224000400_restrict_report_photo_read_operations.sql",
 ]
 
 describe("Supabase migration structure", () => {
@@ -294,6 +295,28 @@ describe("Supabase migration structure", () => {
     expect(count).toContain(
       "GRANT EXECUTE ON FUNCTION public.my_community_block_count() TO authenticated",
     )
+  })
+
+  it("restricts downloadable photo reads to download operations", () => {
+    const restrict = read(
+      "supabase/migrations/20261224000400_restrict_report_photo_read_operations.sql",
+    )
+    const statements = restrict.replace(/^\s*--.*$/gm, "")
+    const downloadOps =
+      "storage.allow_any_operation(ARRAY[\n          'object.get_authenticated','object.get_authenticated_info',\n          'object.head_authenticated_info','object.info_authenticated'\n        ])"
+    const downloadOpsCompact =
+      "storage.allow_any_operation(ARRAY[\n      'object.get_authenticated','object.get_authenticated_info',\n      'object.head_authenticated_info','object.info_authenticated'\n    ])"
+
+    expect(statements).toContain(
+      "ALTER POLICY report_photos_visibility_gate ON storage.objects",
+    )
+    expect(statements).toContain(
+      "ALTER POLICY report_photos_download_visible ON storage.objects",
+    )
+    expect(statements).toContain(downloadOps)
+    expect(statements).toContain(downloadOpsCompact)
+    expect(statements).not.toContain("object.sign")
+    expect(statements).toContain("public=false")
   })
 
   it("keeps the remote audit script read-only", () => {
