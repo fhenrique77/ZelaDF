@@ -462,6 +462,69 @@ describe("login por celular com colar/preenchimento automático", () => {
     expect(passwordInput.value).toBe("senha123")
   })
 
+  it("limpa o erro ao editar com tecla mesmo sem evento input (preenchimento por credencial)", async () => {
+    // Sequência de produção (24/12/2026): campos preenchidos pelo serviço
+    // de credenciais, envio com senha falsa, erro exibido e edição com
+    // tecla real que muda o valor sem o evento input chegar ao handler
+    // do React — o erro permanecia visível. A tecla de edição, por si só,
+    // precisa limpar a mensagem.
+    mocks.signInWithPhone.mockResolvedValue({ error: "Senha incorreta." })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    const passwordInput = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )!
+    const nativeSet = (input: HTMLInputElement, value: string) =>
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value)
+    // Preenchimento por credencial: valor definido sem eventos.
+    nativeSet(phoneInput, "61999999999")
+    nativeSet(passwordInput, "senha-falsa-123456789")
+    await act(async () => button("Entrar").click())
+    expect(container.textContent).toContain("Senha incorreta.")
+
+    // Tecla de edição muda o valor, mas nenhum evento input é disparado.
+    await act(async () => {
+      passwordInput.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "x", bubbles: true }),
+      )
+      nativeSet(passwordInput, `${passwordInput.value}x`)
+      passwordInput.dispatchEvent(
+        new KeyboardEvent("keyup", { key: "x", bubbles: true }),
+      )
+    })
+    expect(passwordInput.value).toBe("senha-falsa-123456789x")
+    expect(container.textContent).not.toContain("Senha incorreta.")
+
+    // Novo erro: Backspace no celular, também sem evento input, limpa.
+    await act(async () => button("Entrar").click())
+    expect(container.textContent).toContain("Senha incorreta.")
+    await act(async () => {
+      phoneInput.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }),
+      )
+      nativeSet(phoneInput, phoneInput.value.slice(0, -1))
+    })
+    expect(container.textContent).not.toContain("Senha incorreta.")
+
+    // Teclas de navegação não editam e não limpam o erro.
+    await act(async () => button("Entrar").click())
+    expect(container.textContent).toContain("Senha incorreta.")
+    await act(async () => {
+      passwordInput.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "End", bubbles: true }),
+      )
+      passwordInput.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Shift", bubbles: true }),
+      )
+    })
+    expect(container.textContent).toContain("Senha incorreta.")
+  })
+
   it("preserva prefixo internacional parcial e não trunca números inválidos", async () => {
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
     await act(async () => button("Celular").click())
