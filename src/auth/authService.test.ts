@@ -185,6 +185,25 @@ describe("authService", () => {
     expect(gateway.signOut).toHaveBeenCalledOnce()
   })
 
+  it("propaga o erro de logout em português, inclusive falha de rede lançada", async () => {
+    const gateway = createGateway()
+    const auth = createAuthService(gateway as never)
+
+    gateway.signOut.mockResolvedValueOnce({
+      error: { message: "Failed to fetch" },
+    })
+    expect((await auth.signOut()).error).toContain(
+      "Não foi possível conectar ao servidor",
+    )
+
+    gateway.signOut.mockRejectedValueOnce(new Error("Failed to fetch"))
+    expect((await auth.signOut()).error).toContain(
+      "Não foi possível conectar ao servidor",
+    )
+
+    expect((await auth.signOut()).error).toBeNull()
+  })
+
   it("envia o nome como full_name no cadastro por telefone e mantém a chamada antiga sem nome", async () => {
     const gateway = createGateway()
     const auth = createAuthService(gateway as never)

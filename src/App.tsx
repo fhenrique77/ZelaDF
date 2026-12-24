@@ -190,6 +190,8 @@ export default function App() {
   // Confirmação antes de encerrar a sessão: um clique acidental em
   // "Sair" (cabeçalho ou perfil) não pode deslogar sem aviso.
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
+  const [signOutPending, setSignOutPending] = useState(false)
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [showMyReports, setShowMyReports] = useState(false)
   // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
@@ -815,7 +817,10 @@ export default function App() {
             <UserBadge
               name={userName}
               onOpenProfile={() => setShowProfile(true)}
-              onSignOut={() => setShowSignOutConfirm(true)}
+              onSignOut={() => {
+                setSignOutError(null)
+                setShowSignOutConfirm(true)
+              }}
             />
           ) : (
             <button
@@ -1262,6 +1267,7 @@ export default function App() {
             // Fecha o perfil e pede confirmação; cancelar mantém a
             // sessão e a vista do mapa, sem deslogar.
             setShowProfile(false)
+            setSignOutError(null)
             setShowSignOutConfirm(true)
           }}
           onClose={() => setShowProfile(false)}
@@ -1271,11 +1277,37 @@ export default function App() {
       {/* Confirmação de saída: cobre o "Sair" do cabeçalho e o do perfil */}
       {showSignOutConfirm && user && (
         <SignOutConfirmDialog
-          onCancel={() => setShowSignOutConfirm(false)}
-          onConfirm={() => {
+          error={signOutError}
+          pending={signOutPending}
+          onCancel={() => {
+            if (signOutPending) return
             setShowSignOutConfirm(false)
-            setShowProfile(false)
-            void signOut()
+            setSignOutError(null)
+          }}
+          onConfirm={() => {
+            void (async () => {
+              setSignOutPending(true)
+              setSignOutError(null)
+              try {
+                const { error } = await signOut()
+                if (error) {
+                  // Falha ao sair: avisa e mantém o estado autenticado
+                  // visível, em vez de fingir que a sessão encerrou.
+                  setSignOutError(
+                    `Não foi possível sair da conta. Você continua conectado. ${error}`,
+                  )
+                  return
+                }
+                setShowSignOutConfirm(false)
+                setShowProfile(false)
+              } catch {
+                setSignOutError(
+                  "Não foi possível sair da conta. Você continua conectado. Verifique sua conexão e tente novamente.",
+                )
+              } finally {
+                setSignOutPending(false)
+              }
+            })()
           }}
         />
       )}
@@ -1367,9 +1399,13 @@ function UserBadge({
 }
 
 function SignOutConfirmDialog({
+  error,
+  pending,
   onCancel,
   onConfirm,
 }: {
+  error: string | null
+  pending: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -1422,10 +1458,19 @@ function SignOutConfirmDialog({
               avisos.
             </p>
           </div>
+          {error && (
+            <div
+              role="alert"
+              className="border border-terracota/30 bg-terracota/10 px-3 py-2 text-xs text-terracota"
+            >
+              {error}
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               ref={cancelRef}
               type="button"
+              disabled={pending}
               onClick={onCancel}
               className="flex-1 border border-line px-3 py-2.5 font-display text-sm font-semibold text-ink transition-colors hover:border-cerrado hover:text-cerrado"
             >
@@ -1433,10 +1478,11 @@ function SignOutConfirmDialog({
             </button>
             <button
               type="button"
+              disabled={pending}
               onClick={onConfirm}
-              className="flex-1 border border-terracota bg-terracota px-3 py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:border-cerrado hover:bg-cerrado"
+              className="flex-1 border border-terracota bg-terracota px-3 py-2.5 font-display text-sm font-semibold text-paper transition-colors hover:border-cerrado hover:bg-cerrado disabled:opacity-60"
             >
-              Sair da conta
+              {pending ? "Saindo…" : "Sair da conta"}
             </button>
           </div>
         </div>
