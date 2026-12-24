@@ -22,6 +22,42 @@ const headers = Object.fromEntries(
     .headers.map(({ key, value }) => [key, value]),
 )
 
+// HSTS used to come only from the platform; COOP/CORP were absent. Pin all
+// three in versioned config so a dashboard/platform change cannot drop them
+// silently. COOP same-origin is safe here: web Google OAuth is a full-page
+// redirect, not a popup, and the Turnstile frame is unaffected.
+assert.equal(
+  headers["Strict-Transport-Security"],
+  "max-age=63072000; includeSubDomains; preload",
+)
+
+assert.equal(headers["Cross-Origin-Opener-Policy"], "same-origin")
+
+assert.equal(headers["Cross-Origin-Resource-Policy"], "same-origin")
+
+// Access-Control-Allow-Origin: * observed live is not versioned anywhere in
+// this repo; it comes from the platform. Guard against adding a wildcard
+// here, which would legitimize it instead of removing it at the source.
+assert.equal(headers["Access-Control-Allow-Origin"], undefined)
+
+// Android/Capacitor receives no response headers, so the built HTML carries
+// a meta CSP. It must mirror the header policy minus frame-ancestors (which
+// browsers ignore in meta), or the web intersection and the Android policy
+// drift apart.
+const distIndex = await readFile(path.join(distRoot, "index.html"), "utf8")
+
+const metaCsp = distIndex.match(
+  /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/,
+)?.[1]
+
+const headerCspWithoutFrameAncestors = headers["Content-Security-Policy"]
+  .split(";")
+  .map((directive) => directive.trim())
+  .filter((directive) => !directive.startsWith("frame-ancestors"))
+  .join("; ")
+
+assert.equal(metaCsp, headerCspWithoutFrameAncestors)
+
 const contentTypes = {
   ".css": "text/css",
   ".html": "text/html; charset=utf-8",
