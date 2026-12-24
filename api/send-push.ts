@@ -198,6 +198,16 @@ function createProductionDependencies(
     throw new Error("Push service is disabled")
   }
 
+  // Segredo curto demais é configuração inválida: com o push habilitado,
+  // exige ao menos 32 caracteres. Esta checagem roda só depois da
+  // autenticação (handler), então quem não se autenticou segue recebendo
+  // o 401 uniforme e quem se autenticou recebe o 503 uniforme de
+  // configuração, sem construir clientes. Ambiente com PUSH_SECRET curto
+  // e push habilitado falha fechado até rotacionar o segredo.
+  if (expectedSecret.length < 32) {
+    throw new Error("Push service configuration is invalid")
+  }
+
   const supabaseUrl = process.env.VITE_SUPABASE_URL?.trim()
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT
