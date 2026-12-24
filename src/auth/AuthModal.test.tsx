@@ -430,6 +430,38 @@ describe("login por celular com colar/preenchimento automático", () => {
     expect(phoneInput.value).toBe("(61) 99999-9999")
   })
 
+  it("limpa o erro ao editar a senha ou o celular", async () => {
+    mocks.signInWithPhone.mockResolvedValue({ error: "Senha incorreta." })
+    await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
+    await act(async () => button("Celular").click())
+    const phoneInput =
+      container.querySelector<HTMLInputElement>('input[type="tel"]')!
+    const passwordInput = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )!
+    await setInput(phoneInput, "61999999999")
+    await setInput(passwordInput, "senha123")
+    await act(async () => button("Entrar").click())
+    expect(container.textContent).toContain("Senha incorreta.")
+    // "Entrar" segue saturado/habilitado mesmo com campos vazios depois.
+    expect(button("Entrar").disabled).toBe(false)
+
+    // Apagar/editar a senha limpa o erro sem tocar no celular mascarado.
+    await setInput(passwordInput, "")
+    expect(container.textContent).not.toContain("Senha incorreta.")
+    expect(phoneInput.value).toBe("(61) 99999-9999")
+    expect(button("Entrar").disabled).toBe(false)
+
+    // Novo erro: editar o celular também limpa, com a máscara aplicada.
+    await setInput(passwordInput, "senha123")
+    await act(async () => button("Entrar").click())
+    expect(container.textContent).toContain("Senha incorreta.")
+    await setInput(phoneInput, "61988887777")
+    expect(container.textContent).not.toContain("Senha incorreta.")
+    expect(phoneInput.value).toBe("(61) 98888-7777")
+    expect(passwordInput.value).toBe("senha123")
+  })
+
   it("preserva prefixo internacional parcial e não trunca números inválidos", async () => {
     await act(async () => root.render(<AuthModal onClose={vi.fn()} />))
     await act(async () => button("Celular").click())
