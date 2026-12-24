@@ -342,9 +342,22 @@ describe("perfil e meus avisos", () => {
     mocks.fetchReports.mockReturnValueOnce(next.promise)
     mocks.auth.user = { id: "next-user" }
     await render()
-    expect(profilePanel().textContent).not.toContain(reportA.title)
+    // A troca de conta fecha o painel da conta anterior em vez de
+    // mantê-lo aberto sobre os dados dela.
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
+    expect(container.textContent).not.toContain(reportA.title)
     await act(async () => next.resolve({ ...response(), reports: [reportB] }))
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
     expect(profilePanel().textContent).toContain(reportB.title)
+    expect(profilePanel().textContent).not.toContain(reportA.title)
   })
 
   it("abre o painel de perfil pelo selo da conta e mostra o rótulo privado", async () => {
@@ -679,6 +692,135 @@ describe("perfil e meus avisos", () => {
     expect(container.textContent?.split(emptyCopy)).toHaveLength(3)
     expect(container.textContent).not.toContain("Ainda não há avisos")
     expect(container.textContent).not.toContain("no seu bairro")
+  })
+})
+
+describe("limpeza de estado na troca de identidade", () => {
+  // Deixa a conta A com "Meus avisos" ativo, o próprio aviso selecionado
+  // (Editar/Excluir visíveis) e o voto dela marcado.
+  async function renderAccountAWithOwnReportSelected() {
+    serverVotes.add(reportA.id)
+    await render()
+    await click(button("Meus avisos", container.querySelector("aside")!))
+    await selectReport(reportA)
+    expect(detail().textContent).toContain("Você confirmou")
+    expect(button("Editar", detail())).toBeTruthy()
+    expect(button("Excluir", detail())).toBeTruthy()
+  }
+
+  it("sair limpa seleção, voto e autoria mesmo com o aviso de volta no feed público", async () => {
+    await renderAccountAWithOwnReportSelected()
+
+    // O mesmo aviso volta como público: sem autoria e sem o voto de A.
+    serverReports = [{ ...reportA, isOwner: false }, { ...reportB }]
+    serverVotes = new Set()
+    mocks.auth.user = null
+    await render()
+
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: false, userId: undefined }),
+    )
+    // A seleção de A não atravessa a saída: nenhum detalhe aberto.
+    expect(detail().querySelector("h2")).toBeNull()
+    expect(container.textContent).not.toContain("Você confirmou")
+
+    await selectReport(reportA)
+    expect(button("Confirmo que existe", detail())).toBeTruthy()
+    expect(detail().textContent).not.toContain("Editar")
+    expect(detail().textContent).not.toContain("Excluir")
+  })
+
+  it("falha na recarga pós-saída não deixa Meus avisos, voto nem Editar/Excluir da conta anterior", async () => {
+    await renderAccountAWithOwnReportSelected()
+
+    mocks.fetchReports.mockRejectedValueOnce(
+      new Error("Falha ao recarregar o feed"),
+    )
+    mocks.auth.user = null
+    await render()
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Falha ao recarregar o feed",
+    )
+    // Nada da conta A sobrevive à recarga que falhou.
+    expect(container.textContent).not.toContain(reportA.title)
+    expect(container.textContent).not.toContain("Você confirmou")
+    expect(container.textContent).not.toContain("Editar")
+    expect(
+      [...container.querySelectorAll("button")].some((element) =>
+        element.textContent?.includes("Meus avisos"),
+      ),
+    ).toBe(false)
+  })
+
+  it("troca direta A -> B com recarga falha não expõe a conta A para B", async () => {
+    await renderAccountAWithOwnReportSelected()
+
+    mocks.fetchReports.mockRejectedValueOnce(
+      new Error("Falha ao recarregar o feed"),
+    )
+    mocks.auth.user = { id: "next-user" }
+    await render()
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Falha ao recarregar o feed",
+    )
+    expect(container.textContent).not.toContain(reportA.title)
+    expect(container.textContent).not.toContain("Você confirmou")
+    expect(container.textContent).not.toContain("Editar")
+    expect(
+      button("Meus avisos", container.querySelector("aside")!).getAttribute(
+        "aria-pressed",
+      ),
+    ).toBe("false")
+
+    // Ao tentar de novo, B vê o feed dela: sem autoria nem voto de A.
+    serverReports = [{ ...reportB, isOwner: false }]
+    serverVotes = new Set()
+    await click(button("tentar novamente"))
+    expect(mocks.fetchReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyMine: false, userId: "next-user" }),
+    )
+    await selectReport(reportB)
+    expect(button("Confirmo que existe", detail())).toBeTruthy()
+    expect(detail().textContent).not.toContain("Editar")
+    expect(detail().textContent).not.toContain("Excluir")
+  })
+
+  it("sessão expirada fecha o formulário de novo aviso e remove o pin do rascunho", async () => {
+    await render()
+    await click(button("Novo aviso"))
+    await act(async () => {
+      mocks.mapClick!({ latlng: { lat: -15.8, lng: -47.9 } })
+    })
+    expect(container.textContent).toContain("Publicar aviso")
+    expect(mocks.draftMarkers).toHaveLength(1)
+    expect(mocks.draftMarkers[0].remove).not.toHaveBeenCalled()
+
+    // Expiração (ex.: saída em outra aba): o rascunho de A não fica
+    // aberto para o visitante publicar sem conta.
+    mocks.auth.user = null
+    await render()
+
+    expect(container.textContent).not.toContain("Publicar aviso")
+    expect(container.textContent).not.toContain(
+      "Toque no mapa para marcar o local",
+    )
+    expect(mocks.draftMarkers[0].remove).toHaveBeenCalledTimes(1)
+  })
+
+  it("troca A -> B também fecha o fluxo de novo aviso aberto", async () => {
+    await render()
+    await click(button("Novo aviso"))
+    expect(container.textContent).toContain("Toque no mapa para marcar o local")
+
+    mocks.auth.user = { id: "next-user" }
+    await render()
+
+    expect(container.textContent).not.toContain(
+      "Toque no mapa para marcar o local",
+    )
+    expect(container.textContent).not.toContain("Publicar aviso")
   })
 })
 
