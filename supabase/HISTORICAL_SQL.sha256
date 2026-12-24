@@ -1,3 +1,6 @@
 # Historical root SQL files. Update only after an explicit, documented decision.
-0E3655E71D3258F1114113C3A3F8818D87098145D6B7B631F816B43961B4229E  supabase-schema.sql
-E5F05A22C83A54B2523A71CDA4D5DBBD2F8CEE207F8BEADADB84CD1308FD5CCA  supabase-auth-migration.sql
+# 2026-12-24: abort guard added at the top of both files (security audit A11);
+# hashes updated in the same commit. Content below the guard is unchanged
+# except the removed "paste and click Run" header instruction.
+0E85EC75C05B43FADAB6D8EF6DB8B168C214549AFB501DAD41F5D01CB34E2885  supabase-schema.sql
+7B79B153949A81BDF1C8970291127BE50F792969CC236337F9432D5520CB6DF5  supabase-auth-migration.sql

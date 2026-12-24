@@ -5,8 +5,11 @@ import { PGlite } from '../.tools/sql-validation/node_modules/@electric-sql/pgli
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+// Fixture only: strip the abort guard to simulate the legacy schema in this
+// isolated in-memory database. Never strip it against a real database.
+const historicalSql = path => read(path).replace(/DO \$historical_sql_guard\$[\s\S]*?\$historical_sql_guard\$;\s*/, '');
 const repair = read('supabase/repairs/20260910_restore_report_flow.sql');
-const historical = read('supabase-schema.sql');
+const historical = historicalSql('supabase-schema.sql');
 const base = historical.slice(0, historical.indexOf('-- 5. Dados'));
 const owner = '10000000-0000-0000-0000-000000000001';
 const other = '10000000-0000-0000-0000-000000000002';
@@ -30,7 +33,7 @@ async function fixture() {
     INSERT INTO auth.users VALUES ('${owner}'),('${other}');
   `);
   await db.exec(base);
-  await db.exec(read('supabase-auth-migration.sql'));
+  await db.exec(historicalSql('supabase-auth-migration.sql'));
   await db.exec(`
     GRANT ALL ON public.reports, public.votes TO anon, authenticated;
     INSERT INTO reports(id,category,title,ra,address,lat,lng,confirmations)

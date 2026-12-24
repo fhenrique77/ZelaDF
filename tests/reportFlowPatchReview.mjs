@@ -4,12 +4,15 @@ import { PGlite } from '../.tools/sql-validation/node_modules/@electric-sql/pgli
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+// Fixture only: strip the abort guard to simulate the legacy schema in this
+// isolated in-memory database. Never strip it against a real database.
+const historicalSql = path => read(path).replace(/DO \$historical_sql_guard\$[\s\S]*?\$historical_sql_guard\$;\s*/, '');
 const db = new PGlite();
 try {
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY)');
-  const base = read('supabase-schema.sql');
+  const base = historicalSql('supabase-schema.sql');
   await db.exec(base.slice(0, base.indexOf('-- 5. Dados')));
-  await db.exec(read('supabase-auth-migration.sql'));
+  await db.exec(historicalSql('supabase-auth-migration.sql'));
   await db.exec("INSERT INTO reports(category,title,ra,address,lat,lng,confirmations) VALUES ('buraco','Historico','Teste','Rua',-15.8,-47.9,99)");
   const policies = "SELECT * FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname";
   const before = await db.query(policies);

@@ -3,6 +3,9 @@ import {PGlite} from '../.tools/sql-validation/node_modules/@electric-sql/pglite
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+// Fixture only: strip the abort guard to simulate the legacy schema in this
+// isolated in-memory database. Never strip it against a real database.
+const historicalSql = path => read(path).replace(/DO \$historical_sql_guard\$[\s\S]*?\$historical_sql_guard\$;\s*/, '');
 const db=new PGlite();
 const owner='70000000-0000-0000-0000-000000000001',other='70000000-0000-0000-0000-000000000002';
 let checks=0,failed=false;
@@ -21,9 +24,9 @@ try {
     GRANT SELECT,INSERT,DELETE ON storage.objects TO authenticated;
     CREATE POLICY insert_own ON storage.objects FOR INSERT TO authenticated WITH CHECK(owner_id=auth.uid()::text);
   `);
-  const base=read('supabase-schema.sql');
+  const base=historicalSql('supabase-schema.sql');
   await db.exec(base.slice(0,base.indexOf('-- 5. Dados')));
-  await db.exec(read('supabase-auth-migration.sql'));
+  await db.exec(historicalSql('supabase-auth-migration.sql'));
   await db.exec('GRANT ALL ON reports,votes TO anon,authenticated');
   await db.exec(read('supabase/repairs/20260910_restore_report_flow.sql'));
   await db.exec(read('supabase/migrations/20260913000100_community_safety.sql'));

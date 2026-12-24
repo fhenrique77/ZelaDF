@@ -1,7 +1,16 @@
 -- ============================================================
--- ZelaDF — Migração: Autenticação de Usuários
--- Cole este SQL no SQL Editor do Supabase e clique "Run"
+-- ZelaDF — Migração: Autenticação de Usuários (HISTÓRICO / HISTORICAL)
+-- NÃO EXECUTE este arquivo. / DO NOT EXECUTE this file.
+-- Use somente supabase/migrations/ (ver supabase/README.md).
+-- Mantido apenas como referência histórica.
+-- Use supabase/migrations/ only (see supabase/README.md).
+-- Kept solely as a historical reference.
 -- ============================================================
+DO $historical_sql_guard$
+BEGIN
+  RAISE EXCEPTION 'Arquivo histórico: não execute supabase-auth-migration.sql. Use supabase/migrations/ (ver supabase/README.md). / Historical file: do not execute supabase-auth-migration.sql. Use supabase/migrations/ instead (see supabase/README.md).';
+END;
+$historical_sql_guard$;
 
 -- 1. Adicionar campos de autor à tabela reports
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS author_id UUID;
