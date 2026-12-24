@@ -201,11 +201,27 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const clearError = () => setError(null)
 
   // Editar celular ou senha após um erro limpa a mensagem: ela se refere
-  // ao valor anterior e não deve ficar visível até o próximo envio. O
-  // guarda evita re-render a cada tecla quando não há erro, preservando
-  // os campos não controlados (preenchimento automático) intactos.
+  // ao valor anterior e não deve ficar visível até o próximo envio. A
+  // atualização funcional dispensa ler o erro da renderização e devolve o
+  // mesmo valor quando não há erro, sem re-render a cada tecla —
+  // preservando os campos não controlados (preenchimento automático).
   const clearErrorOnEdit = () => {
-    if (error) setError(null)
+    setError((current) => (current ? null : current))
+  }
+
+  // A tecla de edição também limpa: com os campos preenchidos pelo
+  // serviço de credenciais, a edição pode mudar o valor sem o evento
+  // input chegar ao handler (observado em produção em 24/12/2026, com o
+  // erro permanecendo após digitar na senha). Teclas de navegação
+  // (setas, End, Shift) não editam e não limpam.
+  const clearErrorOnEditKey = (event: React.KeyboardEvent) => {
+    if (
+      event.key.length === 1 ||
+      event.key === "Backspace" ||
+      event.key === "Delete"
+    ) {
+      clearErrorOnEdit()
+    }
   }
 
   // ── Google ──
@@ -537,6 +553,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                     applyPhoneMask(e.currentTarget)
                     clearErrorOnEdit()
                   }}
+                  onKeyDown={clearErrorOnEditKey}
                   onBlur={(e) => applyPhoneMask(e.currentTarget)}
                   className={inputCls}
                 />
@@ -575,6 +592,7 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
                   }
                   placeholder="Sua senha"
                   onInput={clearErrorOnEdit}
+                  onKeyDown={clearErrorOnEditKey}
                   className={inputCls}
                 />
               </label>
