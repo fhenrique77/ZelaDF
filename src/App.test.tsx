@@ -416,6 +416,12 @@ describe("perfil e meus avisos", () => {
     expect(mocks.signOut).not.toHaveBeenCalled()
     // Sessão mantida: o cabeçalho continua no estado autenticado.
     expect(button("Sair", header)).toBeTruthy()
+    // Cancelar pelo cabeçalho não abre o painel de perfil.
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
   })
 
   it("Escape e clique no fundo cancelam a confirmação de saída", async () => {
@@ -464,18 +470,78 @@ describe("perfil e meus avisos", () => {
     await click(button("Cancelar", signOutConfirmDialog()!))
     expect(signOutConfirmDialog()).toBeNull()
     expect(mocks.signOut).not.toHaveBeenCalled()
-    // Sessão mantida após cancelar pelo perfil.
+    // Sessão mantida após cancelar pelo perfil — e o painel volta,
+    // em vez de o usuário cair no mapa.
     expect(button("Sair", container.querySelector("header")!)).toBeTruthy()
+    expect(profilePanel()).toBeTruthy()
 
+    await click(profilePanelButton("Sair"))
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+    expect(mocks.signOut).toHaveBeenCalledOnce()
+    expect(signOutConfirmDialog()).toBeNull()
+    // Confirmar fecha também o painel de perfil.
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
+  })
+
+  it("Escape e clique no fundo da confirmação voltam ao perfil como estava", async () => {
+    await render()
     await click(
       container.querySelector<HTMLButtonElement>(
         'button[aria-label="Abrir perfil e meus avisos"]',
       )!,
     )
-    await click(profilePanelButton("Sair"))
-    await click(button("Sair da conta", signOutConfirmDialog()!))
-    expect(mocks.signOut).toHaveBeenCalledOnce()
+    // Nome editado e ainda não salvo: cancelar a saída não pode perdê-lo.
+    const nameInput = profilePanel().querySelector<HTMLInputElement>(
+      'input[aria-label="Nome"]',
+    )!
+    await act(async () => setInputValue(nameInput, "Nome em edição"))
+
+    const profileSignOut = profilePanelButton("Sair")
+    profileSignOut.focus()
+    await click(profileSignOut)
+    expect(signOutConfirmDialog()).toBeTruthy()
+    expect(document.activeElement?.textContent?.trim()).toBe("Cancelar")
+
+    // Escape cancela só a confirmação: o perfil continua aberto atrás.
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      )
+    })
     expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(profilePanel()).toBeTruthy()
+    expect(
+      profilePanel().querySelector<HTMLInputElement>(
+        'input[aria-label="Nome"]',
+      )!.value,
+    ).toBe("Nome em edição")
+    // O foco volta ao "Sair" do perfil que abriu a confirmação.
+    expect(document.activeElement).toBe(profilePanelButton("Sair"))
+
+    // Clique no fundo também cancela voltando ao perfil.
+    await click(profilePanelButton("Sair"))
+    const backdrop = signOutConfirmDialog()!.parentElement!
+    await click(backdrop)
+    expect(signOutConfirmDialog()).toBeNull()
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(profilePanel()).toBeTruthy()
+
+    // Sem a confirmação aberta, o Escape volta a fechar o perfil.
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      )
+    })
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-label="Perfil e meus avisos"]',
+      ),
+    ).toBeNull()
   })
 
   it("o botão Meus avisos do perfil ativa o filtro e fecha o painel", async () => {
@@ -1332,6 +1398,36 @@ describe("vista do mapa ao fechar overlays", () => {
     await click(button("Cancelar", signOutConfirmDialog()!))
 
     expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(mocks.map.setView).toHaveBeenCalledTimes(1)
+    expect(mocks.map.setView).toHaveBeenCalledWith(
+      [-15.7939, -47.8828],
+      15,
+      { animate: false },
+    )
+  })
+
+  it("cancelar a saída pelo perfil mantém o overlay e a vista até fechar o perfil", async () => {
+    await zoomToPoint()
+    await click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Abrir perfil e meus avisos"]',
+      )!,
+    )
+    await click(profilePanelButton("Sair"))
+    simulateViewReset()
+    await click(button("Cancelar", signOutConfirmDialog()!))
+
+    // Voltou ao perfil: o overlay segue aberto e o mapa ainda não é
+    // restaurado — isso só acontece ao fechar o painel.
+    expect(mocks.signOut).not.toHaveBeenCalled()
+    expect(profilePanel()).toBeTruthy()
+    expect(mocks.map.setView).not.toHaveBeenCalled()
+
+    await click(
+      profilePanel().querySelector<HTMLButtonElement>(
+        'button[aria-label="Fechar perfil"]',
+      )!,
+    )
     expect(mocks.map.setView).toHaveBeenCalledTimes(1)
     expect(mocks.map.setView).toHaveBeenCalledWith(
       [-15.7939, -47.8828],

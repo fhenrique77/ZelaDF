@@ -1259,12 +1259,17 @@ export default function App() {
           onBlocksChanged={() => setReloadRevision((v) => v + 1)}
           onUpdateDisplayName={(name) => updateDisplayName(name ?? "")}
           onSignOut={() => {
-            // Fecha o perfil e pede confirmação; cancelar mantém a
-            // sessão e a vista do mapa, sem deslogar.
-            setShowProfile(false)
+            // O perfil fica montado atrás da confirmação (z menor):
+            // cancelar volta ao painel como estava — nome ainda não
+            // salvo e rolagem inclusos — em vez de cair no mapa, e
+            // confirmar fecha os dois antes de deslogar.
             setShowSignOutConfirm(true)
           }}
-          onClose={() => setShowProfile(false)}
+          onClose={() => {
+            // Com a confirmação aberta, o Escape dela não pode fechar
+            // também o perfil que está atrás (ambos escutam o Escape).
+            if (!showSignOutConfirm) setShowProfile(false)
+          }}
         />
       )}
 
@@ -1376,8 +1381,15 @@ function SignOutConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   // O foco começa em "Cancelar": Enter/Espaço acidental não desloga.
+  // Ao fechar, o foco volta ao "Sair" que abriu a confirmação (o do
+  // perfil ou o do cabeçalho), como no diálogo de login; se ele já não
+  // existir — saída confirmada ou sessão expirada — nada é focado.
   useEffect(() => {
+    const opener = document.activeElement
     cancelRef.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
   }, [])
 
   // Escape cancela, como o clique no fundo e como nos demais diálogos.
