@@ -4,6 +4,9 @@ import { PGlite } from '../.tools/sql-validation/node_modules/@electric-sql/pgli
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+// Fixture only: strip the abort guard to simulate the legacy schema in this
+// isolated in-memory database. Never strip it against a real database.
+const historicalSql = path => read(path).replace(/DO \$historical_sql_guard\$[\s\S]*?\$historical_sql_guard\$;\s*/, '');
 const db = new PGlite();
 try {
   const raw = read('.tools/backups/report-flow-20260913/data.json');
@@ -12,9 +15,9 @@ try {
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
     CREATE TABLE auth.users(id uuid PRIMARY KEY);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;`);
-  const historical = read('supabase-schema.sql');
+  const historical = historicalSql('supabase-schema.sql');
   await db.exec(historical.slice(0,historical.indexOf('-- 5. Dados')));
-  await db.exec(read('supabase-auth-migration.sql'));
+  await db.exec(historicalSql('supabase-auth-migration.sql'));
   for (const table of ['reports','votes']) {
     await db.query(`INSERT INTO public.${table} SELECT * FROM jsonb_populate_recordset(NULL::public.${table}, $1::jsonb)`, [JSON.stringify(backup[table])]);
     const restored = (await db.query(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]'::jsonb) AS rows FROM public.${table} t`)).rows[0].rows;

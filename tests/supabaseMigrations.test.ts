@@ -268,6 +268,19 @@ describe("Supabase migration structure", () => {
     }
   })
 
+  it("aborts historical root SQL files before any DDL", () => {
+    for (const path of ["supabase-schema.sql", "supabase-auth-migration.sql"]) {
+      const sql = read(path)
+      const guard = sql.indexOf("DO $historical_sql_guard$")
+      const firstDdl = sql.search(/\b(CREATE|ALTER|INSERT|DROP)\b/)
+      expect(guard).toBeGreaterThanOrEqual(0)
+      expect(firstDdl).toBeGreaterThan(guard)
+      expect(sql).toContain("RAISE EXCEPTION")
+      expect(sql).toContain("supabase/migrations/")
+      expect(sql).not.toContain('clique "Run"')
+    }
+  })
+
   it("enables RLS on the push status event claims table", () => {
     const claims = read(
       "supabase/migrations/20261207000100_enable_rls_push_status_event_claims.sql",

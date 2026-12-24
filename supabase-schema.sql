@@ -1,8 +1,18 @@
 -- ============================================================
--- ZelaDF — Esquema do banco de dados
--- Cole este SQL inteiro no SQL Editor do Supabase e clique "Run"
--- Dashboard: https://supabase.com → SQL Editor → New query
+-- ZelaDF — Esquema do banco de dados (HISTÓRICO / HISTORICAL)
+-- NÃO EXECUTE este arquivo. / DO NOT EXECUTE this file.
+-- Ele recriaria policies permissivas USING (true) e orienta bucket
+-- público com upload anônimo. Use somente supabase/migrations/
+-- (ver supabase/README.md). Mantido apenas como referência histórica.
+-- It would recreate permissive USING (true) policies and instructs a
+-- public bucket with anonymous upload. Use supabase/migrations/ only
+-- (see supabase/README.md). Kept solely as a historical reference.
 -- ============================================================
+DO $historical_sql_guard$
+BEGIN
+  RAISE EXCEPTION 'Arquivo histórico: não execute supabase-schema.sql; ele recriaria policies permissivas. Use supabase/migrations/ (ver supabase/README.md). / Historical file: do not execute supabase-schema.sql; it would recreate permissive policies. Use supabase/migrations/ instead (see supabase/README.md).';
+END;
+$historical_sql_guard$;
 
 -- 1. Tabela de avisos
 CREATE TABLE IF NOT EXISTS reports (
