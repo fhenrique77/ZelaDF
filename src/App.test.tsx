@@ -582,6 +582,50 @@ describe("perfil e meus avisos", () => {
     expect(button("todos", sidebar).className).toContain("bg-ink")
   })
 
+  it("ao sair, recarrega uma única vez já sem filtros, sem estado intermediário", async () => {
+    serverReports = []
+    await render()
+    const sidebar = container.querySelector("aside")!
+    await click(button("Aberto", sidebar))
+    await click(button("Buraco na via", sidebar))
+
+    // A saída dispara a recarga real do feed de visitante: ela deve ser
+    // uma só, já com os filtros encerrados. Antes, a primeira consulta
+    // saía com os filtros antigos e uma segunda a substituía, deixando
+    // o "Atualizar avisos" girando e o filtro de tipo tingido no meio
+    // da transição.
+    mocks.fetchReports.mockClear()
+    const pending = deferred<ReportQueryResult>()
+    mocks.fetchReports.mockReturnValueOnce(pending.promise)
+    mocks.auth.user = null
+    await render()
+
+    expect(mocks.fetchReports).toHaveBeenCalledOnce()
+    expect(mocks.fetchReports).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: undefined,
+        categories: [],
+        onlyMine: false,
+        userId: undefined,
+      }),
+    )
+    // O filtro de tipo já assentou: sem a cor de ativo.
+    expect(button("Buraco na via", sidebar).style.background).toBe("")
+    expect(button("todos", sidebar).className).toContain("bg-ink")
+    // A recarga é real, então o indicador ocupado continua honesto —
+    // mas sem o "Atualizando…" da atualização manual.
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Atualizar avisos"]',
+    )!
+    expect(refreshButton.getAttribute("aria-busy")).toBe("true")
+    expect(refreshButton.disabled).toBe(false)
+    expect(container.textContent).not.toContain("Atualizando…")
+
+    await act(async () => pending.resolve(response()))
+    expect(refreshButton.getAttribute("aria-busy")).toBe("false")
+    expect(container.textContent).not.toContain("Atualizado")
+  })
+
   it("visitante que nunca entrou mantém os filtros escolhidos", async () => {
     mocks.auth.user = null
     serverReports = []
