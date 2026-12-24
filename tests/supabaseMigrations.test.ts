@@ -38,6 +38,7 @@ const expectedMigrations = [
   "20261212000300_photo_attestation.sql",
   "20261212000400_community_block_count.sql",
   "20261212000500_least_privilege_history_push.sql",
+  "20261224000500_deletion_fence_storage_owner.sql",
 ]
 
 describe("Supabase migration structure", () => {
@@ -294,6 +295,21 @@ describe("Supabase migration structure", () => {
     expect(count).toContain(
       "GRANT EXECUTE ON FUNCTION public.my_community_block_count() TO authenticated",
     )
+  })
+
+  it("fences Storage writes by object owner, not by service role", () => {
+    const fence = read(
+      "supabase/migrations/20261224000500_deletion_fence_storage_owner.sql",
+    )
+
+    expect(fence).toContain(
+      "CREATE FUNCTION zeladf_private.deny_deleting_account_storage_write()",
+    )
+    expect(fence).toContain("target_user_id = ANY (owners)")
+    expect(fence).toContain("DROP TRIGGER account_deletion_write_fence ON storage.objects")
+    // The service context keeps DELETE so the deletion executor can purge.
+    expect(fence).toContain("IF TG_OP = 'DELETE' THEN")
+    expect(fence).toContain("Do not apply before the remote baseline audit (issue #44)")
   })
 
   it("keeps the remote audit script read-only", () => {

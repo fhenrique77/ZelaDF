@@ -73,6 +73,7 @@ A tabela abaixo cobre as 31 migrations presentes em `supabase/migrations/`. Na c
 | `20261212000300` | barreira privada de publicação de foto atestada pelo servidor, desativada por padrão (ZDF-06) | Staging: aplicada em 12/12, gate desligado; produção preservada ([PR #58](https://github.com/fhenrique77/ZelaDF/pull/58)) |
 | `20261212000400` | RPC de contagem dos bloqueios de comunidade do próprio chamador, sem expor IDs bloqueados | Produção: aplicada por transação administrativa isolada em 13/12; fingerprint conferido com staging, sem reconciliação do ledger ([PR #66](https://github.com/fhenrique77/ZelaDF/pull/66)) |
 | `20261212000500` | menor privilégio: grants por coluna no histórico de status e quota/revogação em tokens push | Produção: aplicada por transação administrativa isolada em 13/12; grants, trigger e índice verificados, sem reconciliação do ledger ([PR #69](https://github.com/fhenrique77/ZelaDF/pull/69)) |
+| `20261224000500` | cerca de exclusão no Storage pelo proprietário do objeto, independente do papel de serviço (auditoria 24/12, A3) | Somente migration preparada no repositório; não aplicar antes da auditoria de baseline (#44) e confirmação HTTP em staging |
 
 `supabase-schema.sql` e `supabase-auth-migration.sql` continuam como referências históricas. Não execute esses arquivos em ambientes novos e não os edite silenciosamente; o fluxo novo usa somente `supabase/migrations/`.
 

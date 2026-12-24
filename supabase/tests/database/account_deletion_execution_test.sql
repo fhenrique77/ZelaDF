@@ -2,7 +2,7 @@
 -- synthetic accounts; Storage API deletion and Auth Admin API need staging tests.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(19);
+SELECT plan(24);
 
 SELECT has_table('zeladf_private', 'account_deletion_jobs', 'private execution ledger exists');
 SELECT ok(has_function_privilege('service_role',
@@ -27,6 +27,9 @@ INSERT INTO public.votes(report_id,device_id,user_id) VALUES
   ('41000000-0000-0000-0000-000000000002','target-device','40000000-0000-0000-0000-000000000001');
 INSERT INTO public.push_tokens(user_id,token,platform) VALUES
   ('40000000-0000-0000-0000-000000000001','synthetic-delete-token-not-real','android');
+INSERT INTO storage.objects(bucket_id,name,owner_id) VALUES
+  ('report-photos','40000000-0000-0000-0000-000000000001/existing.jpg',
+   '40000000-0000-0000-0000-000000000001');
 
 SELECT set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000001',true);
 SET LOCAL ROLE authenticated;
@@ -58,6 +61,32 @@ SELECT throws_ok($$INSERT INTO storage.objects(bucket_id,name,owner_id)
   VALUES ('report-photos','40000000-0000-0000-0000-000000000001/new.jpg',
           '40000000-0000-0000-0000-000000000001')$$,
   '42501',null,'target cannot upload with an existing JWT');
+RESET ROLE;
+-- Storage writes run in a service context: the fence must judge the object
+-- owner, not the SQL role, while purge deletes stay available.
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claim.role','service_role',true);
+SET LOCAL ROLE service_role;
+SELECT throws_ok($$INSERT INTO storage.objects(bucket_id,name,owner_id)
+  VALUES ('report-photos','40000000-0000-0000-0000-000000000001/service.jpg',
+          '40000000-0000-0000-0000-000000000001')$$,
+  '42501',null,'service-context upload for frozen owner is fenced');
+SELECT throws_ok($$UPDATE storage.objects SET metadata='{}'::jsonb
+  WHERE bucket_id='report-photos'
+    AND name='40000000-0000-0000-0000-000000000001/existing.jpg'$$,
+  '42501',null,'service-context update for frozen owner is fenced');
+SELECT lives_ok($$INSERT INTO storage.objects(bucket_id,name,owner_id)
+  VALUES ('report-photos','40000000-0000-0000-0000-000000000002/service.jpg',
+          '40000000-0000-0000-0000-000000000002')$$,
+  'service-context upload for another owner still works');
+SELECT lives_ok($$DELETE FROM storage.objects
+  WHERE bucket_id='report-photos'
+    AND name='40000000-0000-0000-0000-000000000002/service.jpg'$$,
+  'service-context cleanup delete still works');
+SELECT lives_ok($$DELETE FROM storage.objects
+  WHERE bucket_id='report-photos'
+    AND name='40000000-0000-0000-0000-000000000001/existing.jpg'$$,
+  'deletion executor can still purge frozen owner objects');
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000002',true);
 SET LOCAL ROLE authenticated;
