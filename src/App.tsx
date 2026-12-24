@@ -195,30 +195,6 @@ export default function App() {
   // O filtro "Meus avisos" só existe com sessão: sem usuário, a lista e a
   // mensagem de estado vazio voltam a ser as gerais do visitante.
   const myReportsFilterActive = showMyReports && Boolean(user)
-  // Ao encerrar a sessão, limpa filtros e qualquer confirmação de saída.
-  // Só a transição autenticado -> visitante limpa status e tipo, mantendo
-  // as escolhas de visitantes que nunca entraram. O ajuste acontece
-  // durante a renderização (padrão do React para estado derivado de uma
-  // mudança de prop/contexto), e não num efeito: com efeito, o primeiro
-  // quadro pós-saída ainda mostrava os filtros antigos e disparava uma
-  // consulta com eles, substituída logo depois pela consulta já sem
-  // filtros — o "Atualizar avisos" girando e o filtro de tipo tingido
-  // no meio da transição. Ajustando aqui, a saída assenta num quadro só
-  // e recarrega o feed de visitante uma única vez; o indicador ocupado
-  // dessa recarga real continua visível enquanto ela dura.
-  const [sessionUserId, setSessionUserId] = useState<string | null>(null)
-  if (!authLoading && sessionUserId !== (user?.id ?? null)) {
-    const previousUserId = sessionUserId
-    setSessionUserId(user?.id ?? null)
-    if (!user) {
-      setShowMyReports(false)
-      setShowSignOutConfirm(false)
-      if (previousUserId) {
-        setStatusFilter("todos")
-        setActiveCats(new Set())
-      }
-    }
-  }
   const [refreshing, setRefreshing] = useState(false)
   const [querying, setQuerying] = useState(false)
   // Confirmação transitória da atualização manual: sem ela, o clique só
@@ -235,6 +211,59 @@ export default function App() {
   )
   const [historyRevision, setHistoryRevision] = useState(0)
   const [reloadRevision, setReloadRevision] = useState(0)
+  // Troca de identidade (sair, sessão expirada em outra aba ou entrar
+  // direto em outra conta, A -> B): nenhum estado da conta anterior pode
+  // sobreviver na tela. Sem limpar avisos/votos/seleção/rascunho, uma
+  // recarga que falhasse deixava "Meus avisos", o "Você confirmou" e os
+  // botões Editar/Excluir da conta A visíveis para o visitante ou para
+  // a conta B (a RLS recusaria a mutação, mas a interface vazava a
+  // autoria e o voto de A), e o formulário de novo aviso aberto
+  // atravessava a expiração. Só a transição a partir de uma conta
+  // autenticada limpa; as escolhas de quem nunca entrou (filtros de
+  // visitante) são mantidas. O ajuste acontece durante a renderização
+  // (padrão do React para estado derivado de uma mudança de
+  // prop/contexto), e não num efeito: com efeito, o primeiro quadro
+  // pós-saída ainda mostrava os filtros antigos e disparava uma
+  // consulta com eles, substituída logo depois pela consulta já sem
+  // filtros — o "Atualizar avisos" girando e o filtro de tipo tingido
+  // no meio da transição. Ajustando aqui, a transição assenta num
+  // quadro só e recarrega o feed da nova identidade uma única vez; o
+  // indicador ocupado dessa recarga real continua visível enquanto ela
+  // dura, e se ela falhar a tela fica vazia com o erro, sem resíduo
+  // da conta anterior.
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null)
+  if (!authLoading && sessionUserId !== (user?.id ?? null)) {
+    const previousUserId = sessionUserId
+    setSessionUserId(user?.id ?? null)
+    if (previousUserId) {
+      setReports([])
+      setReportsUserId(null)
+      setTruncated(false)
+      setSelectedId(null)
+      setActiveCats(new Set())
+      setStatusFilter("todos")
+      setAdding(false)
+      setDraft(null)
+      setShowCoordsForm(false)
+      setCoordsLat("")
+      setCoordsLng("")
+      setCoordsError(null)
+      setSheetOpen(false)
+      setVoted(new Set())
+      setVotesUserId(null)
+      setVotingReportIds(new Set())
+      setShowProfile(false)
+      setShowSignOutConfirm(false)
+      setShowMyReports(false)
+      setRefreshConfirmed(false)
+      setToast(null)
+      setDataSource(null)
+      setLoadError(null)
+      setLoadedAt(null)
+      setOperatorUserId(null)
+      setHistoryResult(null)
+    }
+  }
   const mapRef = useRef<L.Map | null>(null)
   const hasLoadedRef = useRef(false)
   const loadRequestRef = useRef(0)
@@ -586,6 +615,10 @@ export default function App() {
       idempotencyKey: data.idempotencyKey,
       authorId: user?.id,
     })
+    // Publicação que termina depois da troca de identidade não pode
+    // ressuscitar o aviso (nem a seleção/voto) da conta anterior na
+    // tela da nova identidade; a recarga dela já mostra o feed certo.
+    if (activeUserIdRef.current !== user?.id) return
     const report = result.report
 
     invalidateReportQuery()
@@ -697,7 +730,9 @@ export default function App() {
 
   // Excluir aviso (somente autor)
   const handleDelete = async (id: string) => {
+    const authorId = user?.id
     const result = await deleteReportApi(id)
+    if (activeUserIdRef.current !== authorId) return
     invalidateReportQuery()
     setReports((prev) => prev.filter((r) => r.id !== id))
     setSelectedId((current) => (current === id ? null : current))
@@ -723,6 +758,7 @@ export default function App() {
       ...data,
       currentPhotoUrl: current?.photo,
     })
+    if (activeUserIdRef.current !== user.id) return
     invalidateReportQuery()
     setReports((prev) =>
       prev.map((report) => (report.id === id ? result.report : report)),
@@ -743,12 +779,14 @@ export default function App() {
     const current = reports.find((report) => report.id === id)
     if (!current) throw new Error("Aviso não encontrado.")
 
+    const operatorId = user?.id
     await changeReportStatusApi({
       reportId: id,
       currentStatus: current.status,
       nextStatus,
       reason,
     })
+    if (activeUserIdRef.current !== operatorId) return
 
     invalidateReportQuery()
     setReports((previous) =>
