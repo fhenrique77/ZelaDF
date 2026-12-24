@@ -2,7 +2,7 @@
 BEGIN;
 SET LOCAL storage.allow_delete_query='true';
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(23);
+SELECT plan(29);
 SELECT is((SELECT public FROM storage.buckets WHERE id='report-photos'),false,
   'managed report bucket is private');
 SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage'
@@ -36,6 +36,34 @@ SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report
   ARRAY[1::bigint], 'Storage permits a visitor download of a visible photo');
 SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0003.png'$$,
   ARRAY[0::bigint], 'Storage denies visitor download of an unlinked upload');
+-- A downloadable photo may be read, never signed or listed: a signed URL
+-- would keep serving bytes after moderation hides the report.
+SELECT set_config('storage.operation','storage.object.get_authenticated_info',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[1::bigint], 'Storage permits the info pre-check of a visible photo download');
+SELECT set_config('storage.operation','storage.object.sign',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[0::bigint], 'visitor cannot sign a visible photo');
+SELECT set_config('storage.operation','storage.object.sign_many',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[0::bigint], 'visitor cannot batch-sign a visible photo');
+SELECT set_config('storage.operation','storage.object.list',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[0::bigint], 'visitor cannot list a visible photo');
+SELECT set_config('storage.operation','storage.object.list_v2',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[0::bigint], 'visitor cannot list_v2 a visible photo');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','61000000-0000-0000-0000-000000000001',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('storage.operation','storage.object.sign',true);
+SELECT results_eq($$SELECT count(*) FROM storage.objects WHERE bucket_id='report-photos' AND name LIKE '%0001.png'$$,
+  ARRAY[0::bigint], 'owner cannot sign a visible photo either');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claim.role','anon',true);
+SET LOCAL ROLE anon;
 SELECT set_config('storage.operation','',true);
 SELECT is(public.report_photo_downloadable('61000000-0000-0000-0000-000000000001/legacy.png','61000000-0000-0000-0000-000000000001'),false,
   'noncanonical legacy path cannot bypass durable moderation');
