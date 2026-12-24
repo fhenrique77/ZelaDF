@@ -217,6 +217,7 @@ describe("account deletion mounted through the real App", () => {
 
     mocks.signOut.mockImplementation(async () => {
       mocks.auth.user = null
+      return { error: null }
     })
 
     mocks.fetchReports.mockResolvedValue({

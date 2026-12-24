@@ -159,8 +159,15 @@ export function createAuthService(auth: AuthGateway | null) {
 
     async signOut(): Promise<AuthOperationResult> {
       if (!auth) return notConfigured()
-      const { error } = await auth.signOut()
-      return { error: translateAuthError(error?.message ?? null) }
+      try {
+        const { error } = await auth.signOut()
+        return { error: translateAuthError(error?.message ?? null) }
+      } catch {
+        return {
+          error:
+            "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+        }
+      }
     },
   }
 }

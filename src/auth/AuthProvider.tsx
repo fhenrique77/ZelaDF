@@ -44,7 +44,7 @@ type AuthCtx = {
     captchaToken?: string,
   ) => Promise<{ error: string | null }>
   updateDisplayName: (name: string) => Promise<{ error: string | null }>
-  signOut: () => Promise<void>
+  signOut: () => Promise<{ error: string | null }>
 }
 
 const AuthContext = createContext<AuthCtx | null>(null)
@@ -203,9 +203,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authService.updateDisplayName(name)
   }
 
-  const signOut = async () => {
+  const signOut = async (): Promise<{ error: string | null }> => {
     if (user) await unregisterPushNotifications(user.id)
-    await authService.signOut()
+    // O erro não pode ser descartado: sem ele, uma falha de rede parecia
+    // uma saída concluída, com a sessão possivelmente ainda ativa.
+    return authService.signOut()
   }
 
   return (

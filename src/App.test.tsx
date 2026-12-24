@@ -224,6 +224,7 @@ function detail() {
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.acceptCommunityTerms.mockResolvedValue(undefined)
+  mocks.signOut.mockResolvedValue({ error: null })
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.stubGlobal(
     "URL",
@@ -446,6 +447,40 @@ describe("perfil e meus avisos", () => {
     await click(button("Sair da conta", signOutConfirmDialog()!))
 
     expect(mocks.signOut).toHaveBeenCalledOnce()
+    expect(signOutConfirmDialog()).toBeNull()
+  })
+
+  it("falha ao sair avisa em português e mantém o estado conectado até conseguir", async () => {
+    mocks.signOut
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce({
+        error:
+          "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+      })
+    await render()
+    const header = container.querySelector("header")!
+    await click(button("Sair", header))
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+
+    // Exceção de rede: nada de fingir saída — diálogo aberto, aviso
+    // visível e cabeçalho ainda no estado autenticado.
+    expect(signOutConfirmDialog()).toBeTruthy()
+    expect(
+      signOutConfirmDialog()!.querySelector('[role="alert"]')?.textContent,
+    ).toContain("Você continua conectado")
+    expect(button("Sair", header)).toBeTruthy()
+
+    // Erro retornado pelo serviço também avisa e mantém a sessão visível.
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+    expect(signOutConfirmDialog()).toBeTruthy()
+    expect(
+      signOutConfirmDialog()!.querySelector('[role="alert"]')?.textContent,
+    ).toContain("Não foi possível sair da conta")
+    expect(button("Sair", header)).toBeTruthy()
+
+    // Nova tentativa com sucesso fecha a confirmação, como antes.
+    await click(button("Sair da conta", signOutConfirmDialog()!))
+    expect(mocks.signOut).toHaveBeenCalledTimes(3)
     expect(signOutConfirmDialog()).toBeNull()
   })
 
